@@ -444,7 +444,25 @@ async function syncKpiUnitFromPemimpin(db) {
  * Saat KPI Individu pemimpin diubah, salin field skor ke baris KPI Unit hasil sync.
  * Return jumlah baris Unit yang di-update.
  */
-async function mirrorIndividuPemimpinToUnit(db, individuRow, patch = {}) {
+function parseMonthlyObj(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) return { ...v };
+  if (typeof v === 'string') {
+    try {
+      const p = JSON.parse(v);
+      return p && typeof p === 'object' && !Array.isArray(p) ? { ...p } : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+/**
+ * Salin R/T Individu pemimpin → KPI Unit.
+ * Bulan yang dikunci di Periode & Kalender (scope unit) tidak ditimpa.
+ * @param {{ closedUnitMonths?: string[] }} [opts]
+ */
+async function mirrorIndividuPemimpinToUnit(db, individuRow, patch = {}, opts = {}) {
   if (!individuRow) return 0;
   const unitTypeSrc = String(individuRow.unit_type || '').toLowerCase();
   if (unitTypeSrc && unitTypeSrc !== 'pegawai') return 0;
@@ -457,10 +475,12 @@ async function mirrorIndividuPemimpinToUnit(db, individuRow, patch = {}) {
   const name = String(individuRow.name || '').trim();
   if (!name || !unitCanon) return 0;
 
-  const monthly_data =
-    patch.monthly_data !== undefined ? patch.monthly_data : individuRow.monthly_data;
-  const monthly_target =
-    patch.monthly_target !== undefined ? patch.monthly_target : individuRow.monthly_target;
+  let monthly_data = parseMonthlyObj(
+    patch.monthly_data !== undefined ? patch.monthly_data : individuRow.monthly_data
+  );
+  let monthly_target = parseMonthlyObj(
+    patch.monthly_target !== undefined ? patch.monthly_target : individuRow.monthly_target
+  );
   const actual = patch.actual !== undefined ? patch.actual : individuRow.actual;
   const weight = patch.weight !== undefined ? patch.weight : individuRow.weight;
   const polarity = patch.polarity !== undefined ? patch.polarity : individuRow.polarity;
@@ -470,6 +490,29 @@ async function mirrorIndividuPemimpinToUnit(db, individuRow, patch = {}) {
     patch.perspective !== undefined ? patch.perspective : individuRow.perspective;
   const manual_indeks =
     patch.manual_indeks !== undefined ? patch.manual_indeks : individuRow.manual_indeks;
+
+  const closedUnit = new Set(
+    Array.isArray(opts.closedUnitMonths) ? opts.closedUnitMonths.filter(Boolean) : []
+  );
+  if (closedUnit.size) {
+    const [existingUnits] = await db.query(
+      `SELECT monthly_data, monthly_target FROM kpis
+       WHERE pic = ?
+         AND COALESCE(unit_type,'') = ?
+         AND LOWER(TRIM(unit_name)) = LOWER(TRIM(?))
+         AND LOWER(TRIM(name)) = LOWER(TRIM(?))
+       LIMIT 1`,
+      [PIC, unitType, unitCanon, name]
+    );
+    if (existingUnits.length) {
+      const uMd = parseMonthlyObj(existingUnits[0].monthly_data);
+      const uMt = parseMonthlyObj(existingUnits[0].monthly_target);
+      for (const m of closedUnit) {
+        if (Object.prototype.hasOwnProperty.call(uMd, m)) monthly_data[m] = uMd[m];
+        if (Object.prototype.hasOwnProperty.call(uMt, m)) monthly_target[m] = uMt[m];
+      }
+    }
+  }
 
   const [res] = await db.query(
     `UPDATE kpis SET

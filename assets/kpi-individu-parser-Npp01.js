@@ -45,7 +45,7 @@ function detectHeader(rows) {
   for (let i = 0; i < limit; i++) {
     const cells = (rows[i] || []).map(low);
     const hasKpi = cells.some((c) => c.includes("indikator"));
-    const hasOther = cells.some((c) => c.includes("bobot") || c === "npp" || c.startsWith("nama") || c === "jabatan");
+    const hasOther = cells.some((c) => c.includes("bobot") || c === "npp" || c.includes("jabatan") || (c.startsWith("nama") && !c.includes("jabatan")));
     if (hasKpi && hasOther) return i;
   }
   return -1;
@@ -72,7 +72,7 @@ function mapColumns(header, sub) {
     if (!h) continue;
     const setOnce = (key) => { if (col[key] === undefined) col[key] = c; };
     if (h.startsWith("periode")) setOnce("periode");
-    else if (h === "jabatan" || h.startsWith("jabatan")) setOnce("jabatan");
+    else if (h === "jabatan" || h.startsWith("jabatan") || h.includes("nama jabatan") || h.includes("kelompok jabatan")) setOnce("jabatan");
     else if (h.startsWith("nama")) setOnce("nama");
     else if (h === "npp" || h.startsWith("npp")) setOnce("npp");
     else if (h.includes("unit kerja") || h.includes("unit kantor")) setOnce("unit");
@@ -192,7 +192,7 @@ function parseSheet(ws, sheetName, utils, startKey) {
   fillMerges(ws, utils);
   const rows = utils.sheet_to_json(ws, { header: 1, defval: "", raw: true, blankrows: true });
   const h = detectHeader(rows);
-  if (h < 0) return { entries: [], skipped: "Header (INDIKATOR KINERJA UTAMA / BOBOT) tidak ditemukan" };
+  if (h < 0) return { entries: [], skipped: "Header (INDIKATOR KINERJA / BOBOT / JABATAN) tidak ditemukan" };
 
   let header = rows[h] || [];
   const next = rows[h + 1] || [];
@@ -213,8 +213,10 @@ function parseSheet(ws, sheetName, utils, startKey) {
   }
   const col = mapColumns(header, sub);
   if (col.periode !== undefined) return { entries: [], skipped: "Format mutasi (kolom PERIODE) belum didukung di layar ini" };
-  if (col.name === undefined) return { entries: [], skipped: "Kolom INDIKATOR KINERJA UTAMA tidak ditemukan" };
-  if (col.nama === undefined && col.npp === undefined) return { entries: [], skipped: "Kolom NAMA / NPP tidak ditemukan" };
+  if (col.name === undefined) return { entries: [], skipped: "Kolom INDIKATOR KINERJA tidak ditemukan" };
+  if (col.jabatan === undefined && col.nama === undefined && col.npp === undefined) {
+    return { entries: [], skipped: "Kolom JABATAN (atau NAMA/NPP) tidak ditemukan" };
+  }
 
   const get = (row, key) => (col[key] === undefined ? "" : row[col[key]]);
   const entries = [];
@@ -236,8 +238,9 @@ function parseSheet(ws, sheetName, utils, startKey) {
     const npp = text(get(row, "npp")).replace(/^npp\s*[.:\-]?\s*/i, "");
     const jabatan = text(get(row, "jabatan"));
     const unit = text(get(row, "unit"));
-    const newIdentity = (npp || nama) && (!cur || (npp ? npp !== cur.npp : nama !== cur.nama));
-    if (newIdentity || (!cur && name)) {
+    const newByPerson = !!(npp || nama) && (!cur || (npp ? npp !== cur.npp : nama !== cur.nama));
+    const newByJabatan = !(npp || nama) && !!jabatan && (!cur || jabatan !== cur.jabatan);
+    if (newByPerson || newByJabatan || (!cur && name)) {
       cur = { key: startKey + entries.length, sheet: sheetName, nama, npp, jabatan, unit_name: unit, first: i + 1, last: i + 1, raw: [] };
       entries.push(cur);
     }
@@ -265,7 +268,7 @@ function parseSheet(ws, sheetName, utils, startKey) {
   }
 
   return {
-    entries: entries.filter((e) => e.raw.length || e.nama || e.npp).map((e) => {
+    entries: entries.filter((e) => e.raw.length > 0).map((e) => {
       const weights = e.raw.map((r) => (parseNumber(r.bobot) || { n: 0 }).n);
       const fractional = weights.filter((w) => w > 0 && w <= 1).length;
       const fractionMode = fractional > 0 && fractional >= weights.filter((w) => w > 1).length;
@@ -339,45 +342,55 @@ export function parseKpiIndividuWorkbook(wb, utils) {
 }
 
 export function buildKpiIndividuTemplate(utils) {
-  const monthLabels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agust", "Sept", "Okt", "Nov", "Des"];
-  const head = ["JABATAN", "NAMA", "NPP", "PERSPEKTIF", "INDIKATOR KINERJA UTAMA", "Ukuran", "Bobot", "Target Tahunan"];
+  const monthLabels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
+  const head = ["JABATAN", "PERSPEKTIF", "INDIKATOR KINERJA", "UKURAN", "BOBOT", "POLARITAS", "TARGET TAHUNAN"];
   const row3 = [...head];
-  const row4 = ["", "", "", "", "(Key Performance Indicators)", "", "", ""];
+  const row4 = ["", "", "(Key Performance Indicators)", "", "", "", ""];
   monthLabels.forEach((m) => { row3.push(m, ""); row4.push("Realisasi", "Target"); });
-  row3.push("polarisasi");
-  row4.push("");
   const blankMonths = () => monthLabels.flatMap(() => ["", ""]);
   const sample = [
-    ["Pemimpin Divisi Audit Internal", "Nama Pegawai", "1234.01011980.01012005", "Financial", "Potensi Kerugian yang Teridentifikasi dari Audit", "Juta Rupiah", 10, "2,5% Laba Tahun 2026", 7500, 2753, 7500, 5824.25, ...blankMonths().slice(4), "Maximize A"],
-    ["", "", "", "", "Recovery Kerugian akibat Audit", "% (persentase)", 10, "25%", "0,09%", 0.25, "0,09%", 0.25, ...blankMonths().slice(4), "Maximize A"],
-    ["", "", "", "Customer", "Perbaikan Indeks Penerapan Fungsi Audit Intern", "Indeks (skor)", 10, "≥ 90", 100, "≥ 90", 100, "≥ 90", ...blankMonths().slice(4), "Maximize C"],
-    ["", "", "", "Internal Bisnis Proses", "Penyelesaian Tindak Lanjut Sesuai Komitmen", "% (persentase)", 10, 1, "11,25%", 1, "19,63%", 1, ...blankMonths().slice(4), "Maximize B"],
-    ["", "", "", "", "Rasio NPL Gross", "% (persentase)", 5, 2, ...blankMonths(), "Minimize C"],
-    ["", "", "", "Learning & Growth", "Culture Implementation Index", "Indeks (skor)", 5, 4, ...blankMonths(), "Maximize C"],
-  ];
-  const notes = [
+    ["Pemimpin Divisi Audit Internal", "Financial", "Potensi Kerugian yang Teridentifikasi dari Audit", "Juta Rupiah", 10, "Maximize A", "2,5% Laba Tahun 2026", 7500, 2753, 7500, 5824.25, ...blankMonths().slice(4)],
+    ["", "", "Recovery Kerugian akibat Audit", "% (persentase)", 10, "Maximize A", "25%", "0,09%", 0.25, "0,09%", 0.25, ...blankMonths().slice(4)],
+    ["", "Customer", "Perbaikan Indeks Penerapan Fungsi Audit Intern", "Indeks (skor)", 10, "Maximize C", "≥ 90", 100, "≥ 90", 100, "≥ 90", ...blankMonths().slice(4)],
+    ["", "Internal Bisnis Proses", "Penyelesaian Tindak Lanjut Sesuai Komitmen", "% (persentase)", 10, "Maximize B", 1, "11,25%", 1, "19,63%", 1, ...blankMonths().slice(4)],
+    ["", "", "Rasio NPL Gross", "% (persentase)", 5, "Minimize C", 2, ...blankMonths()],
+    ["", "Learning & Growth", "Culture Implementation Index", "Indeks (skor)", 5, "Maximize C", 4, ...blankMonths()],
     [],
-    ["", "", "", "Petunjuk", "Satu file boleh berisi banyak sheet / banyak pegawai. Pisahkan blok pegawai dengan satu baris kosong."],
-    ["", "", "", "NAMA, NPP, JABATAN", "Sistem mencocokkan pegawai dari NPP, lalu nama, lalu jabatan. Unit & jabatan disimpan sesuai data pegawai."],
-    ["", "", "", "Kolom Ukuran", "% (persentase) | Juta Rupiah | Indeks (skor) | Angka"],
-    ["", "", "", "Kolom Bobot", "Persen (10) atau desimal (0,1); total per pegawai 100."],
-    ["", "", "", "Kolom Target Tahunan", "Target selama setahun (angka atau teks, mis. ≥ 90%)."],
-    ["", "", "", "Kolom Target", "Target pada masing-masing bulan."],
-    ["", "", "", "Kolom Realisasi", "Realisasi pada masing-masing bulan (kosongkan bulan yang belum berjalan)."],
-    ["", "", "", "Kolom polarisasi", "Maximize A | Maximize B | Maximize C | Minimize A | Minimize B | Minimize C | Faster is better — menentukan skala skor 1–5."],
-    ["", "", "", "Upload ulang", "KPI individu lama pada unit + jabatan pegawai yang sama akan diganti."],
+    ["Teller", "Financial", "Ketepatan Transaksi Kas", "% (persentase)", 40, "Maximize A", 100, ...blankMonths()],
+    ["", "Customer", "Kepuasan Layanan Nasabah", "Indeks (skor)", 30, "Maximize C", 4, ...blankMonths()],
+    ["", "Learning & Growth", "Employee Integrity Index", "Indeks (skor)", 30, "Maximize C", 3, ...blankMonths()],
   ];
-  const aoa = [["Template Pengisian KPI Individu Tahun " + new Date().getFullYear()], [], row3, row4, ...sample, ...notes];
+  const aoa = [["Template Pengisian KPI Individu Tahun " + new Date().getFullYear()], [], row3, row4, ...sample];
   const ws = utils.aoa_to_sheet(aoa);
   const merges = [];
-  for (let c = 0; c < head.length; c++) if (c !== 4) merges.push({ s: { r: 2, c }, e: { r: 3, c } });
-  monthLabels.forEach((_, i) => merges.push({ s: { r: 2, c: 8 + i * 2 }, e: { r: 2, c: 9 + i * 2 } }));
-  merges.push({ s: { r: 2, c: 8 + monthLabels.length * 2 }, e: { r: 3, c: 8 + monthLabels.length * 2 } });
-  for (const c of [0, 1, 2]) merges.push({ s: { r: 4, c }, e: { r: 9, c } });
-  merges.push({ s: { r: 4, c: 3 }, e: { r: 5, c: 3 } });
+  for (let c = 0; c < head.length; c++) if (c !== 2) merges.push({ s: { r: 2, c }, e: { r: 3, c } });
+  monthLabels.forEach((_, i) => merges.push({ s: { r: 2, c: head.length + i * 2 }, e: { r: 2, c: head.length + 1 + i * 2 } }));
+  merges.push({ s: { r: 4, c: 0 }, e: { r: 9, c: 0 } });
+  merges.push({ s: { r: 4, c: 1 }, e: { r: 5, c: 1 } });
+  merges.push({ s: { r: 11, c: 0 }, e: { r: 13, c: 0 } });
   ws["!merges"] = merges;
-  ws["!cols"] = [{ wch: 30 }, { wch: 22 }, { wch: 24 }, { wch: 20 }, { wch: 48 }, { wch: 16 }, { wch: 8 }, { wch: 22 }, ...monthLabels.flatMap(() => [{ wch: 10 }, { wch: 10 }]), { wch: 14 }];
+  ws["!cols"] = [
+    { wch: 34 }, { wch: 20 }, { wch: 48 }, { wch: 16 }, { wch: 8 }, { wch: 14 }, { wch: 22 },
+    ...monthLabels.flatMap(() => [{ wch: 10 }, { wch: 10 }]),
+  ];
+  const noteRows = [
+    ["Kolom", "Keterangan"],
+    ["JABATAN", "Wajib. Satu blok = satu jabatan. Baris berikutnya boleh kosong di kolom jabatan. Pisahkan blok dengan baris kosong."],
+    ["PERSPEKTIF", "Financial | Customer | Internal Bisnis Proses | Learning & Growth"],
+    ["INDIKATOR KINERJA", "Nama KPI — dicocokkan / ditambahkan ke Master KPI."],
+    ["UKURAN", "% (persentase) | Juta Rupiah | Indeks (skor) | Angka"],
+    ["BOBOT", "Persen (10) atau desimal (0,1); total per jabatan = 100."],
+    ["POLARITAS", "Maximize A/B/C | Minimize A/B/C | Faster is better"],
+    ["TARGET TAHUNAN", "Target setahun (angka atau teks, mis. ≥ 90%)."],
+    ["Jan–Des", "Tiap bulan punya Realisasi dan Target. Kosongkan bulan yang belum berjalan."],
+    ["Upload ulang", "KPI lama pada unit + jabatan yang sama diganti."],
+    ["Unit Kantor", "Tidak perlu diisi. Satu jabatan di Excel disebar ke SEMUA unit kantor yang punya jabatan itu."],
+    ["Kompatibilitas", "Kolom NAMA/NPP/UNIT KERJA di template lama diabaikan saat pencocokan."],
+  ];
+  const wsNote = utils.aoa_to_sheet(noteRows);
+  wsNote["!cols"] = [{ wch: 22 }, { wch: 90 }];
   const wb = utils.book_new();
   utils.book_append_sheet(wb, ws, "KPI Individu");
+  utils.book_append_sheet(wb, wsNote, "Petunjuk");
   return wb;
 }

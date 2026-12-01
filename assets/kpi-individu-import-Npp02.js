@@ -7,13 +7,14 @@ import { parseKpiIndividuWorkbook, buildKpiIndividuTemplate } from "./kpi-indivi
 const STATUS = {
   ready: { label: "Siap disimpan", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   saved: { label: "Tersimpan", cls: "bg-emerald-100 text-emerald-800 border-emerald-300" },
-  unmatched: { label: "Pegawai tidak ditemukan", cls: "bg-red-50 text-red-700 border-red-200" },
+  unmatched: { label: "Jabatan tidak ditemukan", cls: "bg-red-50 text-red-700 border-red-200" },
   invalid: { label: "Tidak valid", cls: "bg-red-50 text-red-700 border-red-200" },
   conflict: { label: "Konflik unit+jabatan", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  skipped: { label: "Sama unit+jabatan (dilewati)", cls: "bg-slate-50 text-slate-600 border-slate-200" },
   duplicate: { label: "Duplikat", cls: "bg-amber-50 text-amber-700 border-amber-200" },
 };
 
-const MATCH_VIA = { npp: "cocok via NPP", nama: "cocok via nama" };
+const MATCH_VIA = { jabatan: "cocok via jabatan" };
 
 const PERSPECTIVE_LABEL = {
   financial: "Financial",
@@ -89,14 +90,14 @@ function KpiIndividuImport() {
     const ready = result ? result.summary.ready - result.summary.saved : 0;
     if (!ready) return;
     const ok = window.confirm(
-      `Simpan KPI untuk ${ready} pegawai?\n\nKPI individu lama pada unit + jabatan pegawai tersebut akan diganti dengan data dari file.`
+      `Simpan KPI untuk ${ready} unit+jabatan?\n\nKPI individu lama pada unit + jabatan tersebut akan diganti.`
     );
     if (!ok) return;
     setBusy("save");
     try {
       const res = await api.post("/kpis/import-individu", { dryRun: false, entries });
       setResult(res);
-      toast.success(`${res.summary.saved} pegawai tersimpan (${res.summary.kpis} KPI)`);
+      toast.success(`${res.summary.saved} unit+jabatan tersimpan (${res.summary.kpis} KPI)`);
     } catch (err) {
       toast.error(err.message || "Gagal menyimpan data");
     } finally {
@@ -131,7 +132,7 @@ function KpiIndividuImport() {
             n.jsx("p", {
               className: "text-sm text-slate-500 mb-4 max-w-2xl",
               children:
-                "Tidak perlu memilih unit kantor atau jabatan. Sistem mencocokkan setiap blok pegawai di file dengan data pegawai berdasarkan NPP, nama, dan jabatan.",
+                "Isi Excel per jabatan saja. Tidak perlu unit kantor, NPP, atau nama. KPI disebar ke semua unit yang punya jabatan itu.",
             }),
             n.jsxs("div", {
               className: "bg-blue-50 border border-blue-100 rounded-lg p-4 mb-6 text-left max-w-2xl",
@@ -142,26 +143,25 @@ function KpiIndividuImport() {
                   children: [
                     n.jsx("li", {
                       children:
-                        "Gunakan format template KPI: JABATAN, NAMA, NPP, UNIT KERJA, PERSPEKTIF, INDIKATOR KINERJA, UKURAN, BOBOT, POLARITAS, TARGET TAHUNAN, lalu Realisasi & Target per bulan (Jan–Des).",
+                        "Format template: JABATAN, PERSPEKTIF, INDIKATOR KINERJA, UKURAN, BOBOT, POLARITAS, TARGET TAHUNAN, lalu Realisasi & Target per bulan (Jan–Des).",
                     }),
                     n.jsx("li", {
-                      children: "Satu file boleh berisi banyak sheet dan banyak pegawai. Pisahkan blok antar pegawai dengan satu baris kosong.",
+                      children: "Satu file boleh banyak sheet / banyak jabatan. Pisahkan blok jabatan dengan satu baris kosong.",
                     }),
                     n.jsx("li", {
-                      children: "Urutan pencocokan: NPP, lalu nama, lalu jabatan. Unit kerja & jabatan yang disimpan mengikuti data pegawai di sistem.",
+                      children: "Kolom JABATAN wajib. Contoh: \"Pemimpin Cabang\" → semua unit yang punya Pemimpin Cabang Kelas 1/2/3.",
                     }),
                     n.jsx("li", {
-                      children: "Bobot boleh ditulis 10 / 10% / 0,1. Satuan: %, Juta Rupiah, Indeks, atau Angka.",
+                      children: "Tidak perlu kolom Unit Kantor / NPP / Nama — diabaikan jika ada di file.",
                     }),
                     n.jsx("li", {
-                      children:
-                        "Setiap nama KPI otomatis masuk Master KPI dengan kode (KPI-FIN-02, KPI-CUS-01, …). Nama yang sama pada perspektif yang sama memakai master yang sudah ada — tidak ada nama ganda.",
+                      children: "Bobot: 10 / 10% / 0,1. Ukuran: %, Juta Rupiah, Indeks, atau Angka. Polaritas: Maximize A/B/C atau Minimize A/B/C.",
                     }),
                     n.jsxs("li", {
                       children: [
-                        "KPI individu disimpan per ",
-                        n.jsx("strong", { children: "unit + jabatan" }),
-                        ". KPI lama pada unit + jabatan yang sama akan diganti saat disimpan.",
+                        "Satu blok jabatan di Excel → KPI masuk ke ",
+                        n.jsx("strong", { children: "semua unit kantor" }),
+                        " yang punya jabatan tersebut.",
                       ],
                     }),
                   ],
@@ -176,7 +176,7 @@ function KpiIndividuImport() {
                   onClick: () => fileRef.current && fileRef.current.click(),
                   className: "px-8",
                   disabled: !!busy,
-                  children: busy === "parse" ? "Membaca file..." : busy === "check" ? "Mencocokkan pegawai..." : "Pilih File",
+                  children: busy === "parse" ? "Membaca file..." : busy === "check" ? "Mencocokkan jabatan..." : "Pilih File",
                 }),
                 n.jsx(Button, {
                   variant: "outline",
@@ -217,7 +217,7 @@ function KpiIndividuImport() {
                       n.jsx(Button, {
                         onClick: save,
                         disabled: !!busy || !pending,
-                        children: busy === "save" ? "Menyimpan..." : `Simpan ${pending} Pegawai`,
+                        children: busy === "save" ? "Menyimpan..." : `Simpan ${pending} Unit+Jabatan`,
                       }),
                     ],
                   }),
@@ -227,14 +227,15 @@ function KpiIndividuImport() {
                 n.jsxs("div", {
                   className: "grid grid-cols-2 sm:grid-cols-4 gap-3",
                   children: [
-                    n.jsx(Stat, { label: "Blok pegawai", value: summary.total }),
+                    n.jsx(Stat, { label: "Unit+jabatan", value: summary.total }),
                     n.jsx(Stat, {
                       label: summary.saved ? "Tersimpan" : "Siap disimpan",
                       value: summary.saved || summary.ready,
                       tone: "bg-emerald-50 border-emerald-200",
                     }),
-                    n.jsx(Stat, { label: "Tidak ditemukan", value: summary.unmatched, tone: "bg-red-50 border-red-200" }),
+                    n.jsx(Stat, { label: "Jabatan tidak cocok", value: summary.unmatched, tone: "bg-red-50 border-red-200" }),
                     n.jsx(Stat, { label: "Konflik / duplikat", value: summary.conflict, tone: "bg-amber-50 border-amber-200" }),
+                    n.jsx(Stat, { label: "Sama unit+jabatan", value: summary.skipped || 0, tone: "bg-slate-50 border-slate-200" }),
                     n.jsx(Stat, { label: "Tidak valid", value: summary.invalid, tone: "bg-red-50 border-red-200" }),
                     n.jsx(Stat, { label: summary.saved ? "KPI disimpan" : "KPI akan disimpan", value: summary.kpis }),
                     n.jsx(Stat, {
@@ -298,8 +299,8 @@ function KpiIndividuImport() {
                           children: [
                             n.jsx("th", { className: "px-3 py-2 text-left font-semibold", children: "#" }),
                             n.jsx("th", { className: "px-3 py-2 text-left font-semibold", children: "Sheet / Baris" }),
-                            n.jsx("th", { className: "px-3 py-2 text-left font-semibold", children: "Data di File" }),
-                            n.jsx("th", { className: "px-3 py-2 text-left font-semibold", children: "Pegawai di Sistem" }),
+                            n.jsx("th", { className: "px-3 py-2 text-left font-semibold", children: "Jabatan di File" }),
+                            n.jsx("th", { className: "px-3 py-2 text-left font-semibold", children: "Unit + Jabatan di Sistem" }),
                             n.jsx("th", { className: "px-3 py-2 text-right font-semibold", children: "KPI / Bobot" }),
                             n.jsx("th", { className: "px-3 py-2 text-left font-semibold", children: "Status" }),
                           ],
@@ -325,9 +326,7 @@ function KpiIndividuImport() {
                                 n.jsxs("td", {
                                   className: "px-3 py-2",
                                   children: [
-                                    n.jsx("div", { className: "font-medium text-slate-800", children: r.nama || "(tanpa nama)" }),
-                                    n.jsx("div", { className: "text-slate-500", children: r.npp || "NPP kosong" }),
-                                    n.jsx("div", { className: "text-slate-500", children: r.jabatan || "-" }),
+                                    n.jsx("div", { className: "font-medium text-slate-800", children: r.jabatan || "(jabatan kosong)" }),
                                   ],
                                 }),
                                 n.jsx("td", {
@@ -335,12 +334,8 @@ function KpiIndividuImport() {
                                   children: r.pegawai
                                     ? n.jsxs(n.Fragment, {
                                         children: [
-                                          n.jsx("div", { className: "font-medium text-slate-800", children: r.pegawai.name }),
-                                          n.jsx("div", { className: "text-slate-500", children: r.pegawai.npp }),
-                                          n.jsxs("div", {
-                                            className: "text-slate-500",
-                                            children: [r.pegawai.jabatan, " — ", r.pegawai.unit_name],
-                                          }),
+                                          n.jsx("div", { className: "font-medium text-slate-800", children: r.pegawai.unit_name }),
+                                          n.jsx("div", { className: "text-slate-500", children: r.pegawai.jabatan }),
                                           r.matchedBy &&
                                             n.jsx("div", { className: "text-blue-600", children: MATCH_VIA[r.matchedBy] || r.matchedBy }),
                                         ],

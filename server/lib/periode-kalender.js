@@ -3,7 +3,13 @@ const SETTING_KEY = 'periode_kalender';
 
 const DEFAULT = () => ({
   tahunAktif: String(new Date().getFullYear()),
+  /** Kunci realisasi/target KPI Unit (divisi/departemen/cabang, dsb.). */
   bulanTutup: {},
+  /**
+   * Kunci realisasi/target KPI Individu (unit_type=pegawai).
+   * Default kosong = individu tetap bisa diisi meski KPI Unit sudah dikunci.
+   */
+  bulanTutupIndividu: {},
 });
 
 let tableReady = null;
@@ -26,16 +32,28 @@ async function ensureTable(db) {
   return tableReady;
 }
 
+function pickClosedMap(src) {
+  const out = {};
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+  for (const m of MONTHS) {
+    if (src[m] === true || src[m] === 1 || src[m] === '1' || src[m] === 'true') {
+      out[m] = true;
+    }
+  }
+  return out;
+}
+
 function normalizeSettings(raw) {
   const base = DEFAULT();
   if (!raw || typeof raw !== 'object') return base;
   const tahunAktif = String(raw.tahunAktif || base.tahunAktif);
-  const src = raw.bulanTutup && typeof raw.bulanTutup === 'object' ? raw.bulanTutup : {};
-  const bulanTutup = {};
-  for (const m of MONTHS) {
-    if (src[m]) bulanTutup[m] = true;
-  }
-  return { tahunAktif, bulanTutup };
+  const bulanTutup = pickClosedMap(raw.bulanTutup);
+  // Missing key → default open ({}). Explicit {} stays open.
+  const bulanTutupIndividu =
+    raw.bulanTutupIndividu !== undefined
+      ? pickClosedMap(raw.bulanTutupIndividu)
+      : {};
+  return { tahunAktif, bulanTutup, bulanTutupIndividu };
 }
 
 async function getPeriodeSettings(db) {
@@ -68,14 +86,26 @@ async function savePeriodeSettings(db, body) {
   return settings;
 }
 
-/** Bulan yang ditutup buku — tidak boleh diedit realisasi/target. */
-async function getClosedMonths(db) {
+/**
+ * Bulan yang ditutup buku — tidak boleh diedit realisasi/target.
+ * @param {'unit'|'individu'} [scope='unit']
+ */
+async function getClosedMonths(db, scope = 'unit') {
   const settings = await getPeriodeSettings(db);
-  return MONTHS.filter((m) => !!settings.bulanTutup[m]);
+  const map =
+    String(scope || 'unit').toLowerCase() === 'individu'
+      ? settings.bulanTutupIndividu
+      : settings.bulanTutup;
+  return MONTHS.filter((m) => !!map[m]);
 }
 
 function isMonthClosed(closedMonths, month) {
   return Array.isArray(closedMonths) && closedMonths.includes(month);
+}
+
+/** KPI Individu scorecard = unit_type pegawai (bukan salinan unit). */
+function isIndividuKpiRow(row) {
+  return String((row && row.unit_type) || '').toLowerCase() === 'pegawai';
 }
 
 module.exports = {
@@ -87,4 +117,5 @@ module.exports = {
   savePeriodeSettings,
   getClosedMonths,
   isMonthClosed,
+  isIndividuKpiRow,
 };

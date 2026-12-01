@@ -23,7 +23,7 @@
   // puluhan MB (MonthLine 650KB, dll) di setiap deploy.
   const BASE = "/kinerjaberkah/assets/";
   const CANON = "index-CdyJlLvAQ.js";
-  const VERSION = "20261127i";
+  const VERSION = "20261130s";
   try { localStorage.removeItem("kb_periode_settings"); } catch {}
   const LS_KEY = "kb_index_cache_v";
 
@@ -35,15 +35,21 @@
     BASE + "boot-20260918b.js",
     BASE + "kpi-units-Bpgxx_sX.js",
     BASE + "kpi-polarity-Zero02.js",
+    BASE + "MasterKpiDrilldown-B3zr33X-.js",
     BASE + "kpi-scoring-Zero03.js",
     BASE + "kpi-summary-Zero03.js",
     BASE + "DeleteConfirmDialog-Manual14.js",
+    BASE + "popover-kM9QbBAg.js",
+    BASE + "select-BgJbFb_v.js",
     BASE + "KPIUnitKantor-Pemimpin01.js",
     BASE + "Scorecard-B7oCx77H.js",
     BASE + "kpi-individu-export-Core01.js",
     BASE + "LaporanAnalisis-Export04.js",
     BASE + "Dashboard-Score01.js",
-    BASE + "KPIIndividu-MonthLine03.js",
+    BASE + "KonsolidasiUnit-Wrap01.js",
+    BASE + "KPIIndividu-MonthLine04.js",
+    BASE + "kpi-individu-import-Npp02.js",
+    BASE + "PeriodeKalender-BOjB9NAe.js",
     BASE + "kpi-individu-parser-Npp01.js",
     BASE + "Dashboard-Score01.js",
     BASE + "orgLevel-DzZJ66Xo.js",

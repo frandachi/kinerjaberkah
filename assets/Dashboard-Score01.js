@@ -239,21 +239,7 @@ function DashboardOverview(){
     e.jsxs(Card,{className:"border shadow-sm",children:[
       e.jsx("div",{className:"px-4 sm:px-5 pt-4 pb-2",children:e.jsx("h2",{className:"text-sm font-bold uppercase tracking-wide text-slate-700",children:"Pencapaian Perspektif"})}),
       e.jsxs("div",{className:"grid grid-cols-1 xl:grid-cols-12 gap-4 px-4 sm:px-5 pb-4",children:[
-        e.jsxs("div",{className:"xl:col-span-4 border rounded-lg p-3",children:[
-          e.jsx("p",{className:"text-xs font-semibold text-slate-600 mb-2",children:"Komposisi Pencapaian (%)"}),
-          e.jsx("div",{className:"h-56 relative",children:pieData.length===0?e.jsx("p",{className:"absolute inset-0 flex items-center justify-center text-xs text-slate-400",children:"Belum ada data"}):e.jsxs(e.Fragment,{children:[
-            e.jsx(ResponsiveContainer,{width:"100%",height:"100%",children:e.jsxs(PieChart,{children:[
-              e.jsx(Pie,{data:pieData,dataKey:"value",nameKey:"name",innerRadius:48,outerRadius:72,paddingAngle:2,children:pieData.map(a=>e.jsx(Cell,{fill:PERSPECTIVE_COLOR[a.key]||"#94a3b8"},a.key))}),
-              e.jsx(Tooltip,{formatter:(v)=>[`${Number(v).toFixed(1)}%`,"Pencapaian"]}),
-              e.jsx(Legend,{wrapperStyle:{fontSize:11}})
-            ]})}),
-            e.jsx("div",{className:"absolute inset-0 flex items-center justify-center pointer-events-none",children:e.jsxs("div",{className:"text-center",children:[
-              e.jsx("p",{className:"text-lg font-bold text-slate-800",children:fmtNum(overall.pencapaianTotal)}),
-              e.jsx("p",{className:"text-[9px] text-slate-500 uppercase",children:"%"})
-            ]})})
-          ]})})
-        ]}),
-        e.jsxs("div",{className:"xl:col-span-8 border rounded-lg p-3",children:[
+        e.jsxs("div",{className:"xl:col-span-12 border rounded-lg p-3",children:[
           e.jsx("p",{className:"text-xs font-semibold text-slate-700 mb-2",children:"Realisasi vs Target — 4 Perspektif"}),
           e.jsx("div",{className:"h-56",children:e.jsx(ResponsiveContainer,{width:"100%",height:"100%",children:e.jsxs(BarChart,{data:perspBar,margin:{top:8,right:12,left:0,bottom:4},children:[
             e.jsx(CartesianGrid,{strokeDasharray:"3 3",className:"opacity-30"}),
@@ -322,7 +308,7 @@ function DashboardOverview(){
         nameHeader:"Pegawai / Jabatan / Unit",
         nameOf:a=>a.name||"—",
         subOf:a=>[a.jabatan,a.unit].filter(Boolean).join(" · "),
-        showCharts:!0
+        showCharts:!1
       })
     ]})}),
     e.jsxs("p",{className:"text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5",children:[

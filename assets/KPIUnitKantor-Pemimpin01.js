@@ -1120,7 +1120,7 @@ function qt(){
         ?`Scorecard unit kantor dari KPI Individu Anda sebagai pemimpin — ${(a==null?void 0:a.unit_name)||""}`
         :"Scorecard KPI Unit dari KPI Individu pemimpin — Divisi, Departemen, UKK, Unit, Project, dan Cabang",
       actions:!isUser||(shown&&O.length>0)?e.jsxs("div",{className:"flex flex-wrap gap-2",children:[
-        !isUser?e.jsx(T,{variant:"outline",size:"sm",className:"h-9",disabled:syncing,onClick:onSync,children:syncing?"Menyinkronkan...":"Sinkronisasi KPI Unit"}):null,
+        
         shown&&O.length>0?e.jsxs(T,{variant:"outline",size:"sm",className:"h-9",disabled:exporting,onClick:onExport,children:[
           e.jsx(Dl,{className:"w-3.5 h-3.5 mr-1.5"}),exporting?"Menyiapkan...":"Export Excel"
         ]}):null,
