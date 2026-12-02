@@ -80,12 +80,30 @@ function isMaximizeA(polarity) {
 }
 
 /**
+ * Samakan skala % bila Realisasi/Target tercampur rasio (0,95) vs persen (95/100).
+ * Hanya saat rasio mentah ekstrem (>300% atau <5%) agar angka wajar tidak diubah.
+ */
+function normalizeMaximizePercentPair(actual, target) {
+  let a = parseFloat(actual);
+  let t = parseFloat(target);
+  if (!Number.isFinite(a) || !Number.isFinite(t) || t === 0) return { a, t };
+  const ratio = a / t;
+  if (!(ratio > 3 || ratio < 0.05)) return { a, t };
+  // Realisasi masih rasio, target sudah persen
+  if (a > 0 && a <= 1.5 && Math.abs(t) >= 10) return { a: a * 100, t };
+  // Target masih rasio, realisasi sudah persen
+  if (Math.abs(t) > 0 && Math.abs(t) <= 1.5 && Math.abs(a) >= 10) return { a, t: t * 100 };
+  return { a, t };
+}
+
+/**
  * Maximize A penuh (hasil dalam % untuk band skor):
  * IF(T=0, IF(R>0,200, IF(R=0,100,0)), MAX(0, 1+(R−T)/ABS(T))*100)
  */
 function maximizeAPencapaian(actual, target) {
-  const a = parseFloat(actual);
-  const t = parseFloat(target);
+  const norm = normalizeMaximizePercentPair(actual, target);
+  const a = norm.a;
+  const t = norm.t;
   if (!Number.isFinite(a) || !Number.isFinite(t)) return 0;
   if (t === 0) {
     if (a > 0) return 200;
@@ -149,12 +167,15 @@ function computePencapaianByPolarity(actual, target, polarity = 'maximize', opti
 
   // Maximize B / C / flag off: Realisasi / Target × 100%
   if (t === 0) return 0;
-  return (a / t) * 100;
+  const norm = normalizeMaximizePercentPair(a, t);
+  if (!Number.isFinite(norm.a) || !Number.isFinite(norm.t) || norm.t === 0) return 0;
+  return (norm.a / norm.t) * 100;
 }
 
 module.exports = {
   normalizePolarity,
   computePencapaianByPolarity,
+  normalizeMaximizePercentPair,
   isMaximizeA,
   POLARITY_VALUES,
   setPolaritasMeta,

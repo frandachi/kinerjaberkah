@@ -6,7 +6,7 @@ import{S as M,a as B,b as E,c as R,d as c}from"./select-BgJbFb_v.js";
 import{P as Pop,a as PopTrig,b as PopCont,C as Cmd,c as CmdInput,d as CmdList,e as CmdEmpty,f as CmdGroup,g as CmdItem}from"./popover-kM9QbBAg.js";
 import{b as z,e as C,T as Qe,a as Ye,c as A,d as Je}from"./table-CsTO6OPB.js";
 import{i as inferUT,g as listUK,r as normUnitKey}from"./unit-kantor-DMQ7qF6z.js";
-import{c as it,b as monthAch,y as kbY,kbMonthClosed}from"./kpi-scoring-Zero03.js";
+import{c as it,b as monthAch,y as kbY,kbMonthClosed,kbPolForScore}from"./kpi-scoring-Zero03.js";
 import{n as lt,g as ot0,U as UNIT_OPTS}from"./kpi-units-Bpgxx_sX.js";
 /** Tampilkan label satuan apa adanya (Peringkat, Analisa, …); jangan map ke % generik. */
 function ot(u){
@@ -267,13 +267,15 @@ function monthPctOrZero(kpi,month){
     const ann=parseFloat(String(kpi.target??"").replace(",","."));
     target=Number.isFinite(ann)?ann:0;
   }
-  const pct=monthAch(actual,target,kpi.polarity);
+  const pol=kbPolForScore(kpi)||kpi.polarity;
+  const pct=monthAch(actual,target,pol);
   return Number.isFinite(pct)?Math.round(pct*100)/100:null;
 }
 function monthSkorOf(kpi,pct){
   if(!Number.isFinite(pct))return null;
   const unit=lt(kpi.unit);
-  const indeks=kbY(pct,kpi.polarity,unit,kpi.perspective)||0;
+  const pol=kbPolForScore(kpi)||kpi.polarity;
+  const indeks=kbY(pct,pol,unit,kpi.perspective)||0;
   const bobot=parseFloat(kpi.weight)||0;
   // ROUND(bobot × indeks, 2) / 100 — bobot 0–100
   return Math.round(bobot*indeks*100)/100/100;

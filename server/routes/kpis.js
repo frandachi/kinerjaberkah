@@ -20,6 +20,10 @@ const {
   setupAllMasterKpis,
   ensureMasterCodeForKpi,
   getMasterUnit,
+  getMasterMeta,
+  loadMasterPolarityIndex,
+  applyMasterPolarityToRows,
+  syncChildrenPolarityFromMaster,
   aggregateMasterFromChildren,
   syncChildMasterLink,
   reaggregateIfChildOrMaster,
@@ -337,6 +341,17 @@ router.post('/master/setup-all', authenticateToken, authorizeRole('superadmin', 
   }
 });
 
+/** Samakan polaritas + satuan seluruh KPI unit/individu dengan Master KPI */
+router.post('/sync-polarity-from-master', authenticateToken, authorizeRole('superadmin', 'admin'), auditMiddleware('SYNC_POLARITY_FROM_MASTER'), async (req, res) => {
+  try {
+    const result = await syncChildrenPolarityFromMaster(db);
+    res.json({ message: 'Polaritas & satuan scorecard disamakan dengan Master KPI', ...result });
+  } catch (error) {
+    console.error('sync polarity from master error:', error.message);
+    res.status(500).json({ message: 'Gagal sync polaritas: ' + error.message });
+  }
+});
+
 /** Alias lama — setup semua (termasuk KPI-FIN-01) */
 router.post('/master/setup-fin-01', authenticateToken, authorizeRole('superadmin', 'admin'), auditMiddleware('SETUP_MASTER_KPI_FIN_01'), async (req, res) => {
   try {
@@ -636,7 +651,15 @@ router.get('/catalog', authenticateToken, async (req, res) => {
       // Lock polarisasi khusus
       const nm = String(row.name || '');
       if (/pembiayaan\s*syariah/i.test(nm) && /dblm/i.test(nm)) row.polarity = 'maximize_a';
-      if (/penyelesa+iaan?\s+temuan\s+audit/i.test(nm) && /komitmen/i.test(nm)) row.polarity = 'maximize_b';
+      if (
+        /penyelesa+iaan?\s+temuan/i.test(nm) ||
+        (/tindak\s*lanjut/i.test(nm) && /(temuan|komitmen|audit)/i.test(nm)) ||
+        (/temuan/i.test(nm) && /audit/i.test(nm) && /komitmen/i.test(nm))
+      ) {
+        if (!/penurunan\s*jumlah\s*temuan/i.test(nm) && !(/jumlah\s*temuan/i.test(nm) && !/penyelesa/i.test(nm))) {
+          row.polarity = 'maximize_b';
+        }
+      }
     }
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private, max-age=0');
     res.setHeader('Pragma', 'no-cache');
@@ -918,10 +941,20 @@ router.get('/', authenticateToken, async (req, res) => {
 
     const [kpis] = await db.query(queryStr, queryParams);
 
-    const parsedKpis = (isParentCascade || fieldMode === 'list' || fieldMode === 'summary'
+    let parsedKpis = (isParentCascade || fieldMode === 'list' || fieldMode === 'summary'
       ? kpis
       : kpis.map(parseKpiJsonFields)
     ).map((k) => ({ ...k, parent_kpi_manual: extractParentManual(k), pic: k.pic || '' }));
+
+    // Scorecard unit/individu: polaritas selalu dari Master KPI
+    if (!isParentCascade) {
+      try {
+        const masterPolIdx = await loadMasterPolarityIndex(db);
+        parsedKpis = applyMasterPolarityToRows(parsedKpis, masterPolIdx);
+      } catch (e) {
+        console.warn('apply master polarity on GET /kpis:', e.message);
+      }
+    }
 
     if (isParentCascade || fieldMode === 'list' || fieldMode === 'summary') {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private, max-age=0');
@@ -992,6 +1025,9 @@ router.post('/', authenticateToken, authorizeRole('superadmin', 'admin', 'user')
     });
     // Hormati label satuan dari form (mis. Peringkat); jangan collapse ke kode tipe.
     kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, masterCode)) || 'percentage';
+    // Polaritas scorecard mengikuti Master KPI
+    const masterMetaCreate = masterCode ? await getMasterMeta(db, masterCode) : null;
+    if (masterMetaCreate?.polarity) kpi.polarity = masterMetaCreate.polarity;
 
     await ensureKpiFormColumns(db);
     await db.query(
@@ -1114,6 +1150,8 @@ router.post('/by-jabatan', authenticateToken, authorizeRole('superadmin', 'admin
       polarity: kpi.polarity,
     });
     kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, masterCode)) || 'percentage';
+    const masterMetaJab = masterCode ? await getMasterMeta(db, masterCode) : null;
+    if (masterMetaJab?.polarity) kpi.polarity = masterMetaJab.polarity;
 
     await ensureKpiFormColumns(db);
 
@@ -1436,12 +1474,11 @@ router.post('/import-individu', authenticateToken, authorizeRole('superadmin', '
           r.masterReused += 1;
           if (!m.isNew) reusedCodes.set(m.code, m);
         }
-        // Polarisasi & satuan dari file Excel diutamakan (jangan ditimpa master lama
-        // yang masih "maximize"/"minimize" generik — itu yang membuat skor A/B/C salah).
+        // Polaritas scorecard selalu dari Master KPI (jangan ditimpa Excel).
+        // Satuan: Excel boleh mengisi label, fallback ke master.
         const unit = k.unit || m.unit || 'percentage';
-        const polarity = k.polarity || m.polarity || 'maximize_a';
-        if (polarity && polarity !== m.polarity) m.polarity = polarity;
-        if (unit && unit !== m.unit) m.unit = unit;
+        const polarity = m.polarity || k.polarity || 'maximize_a';
+        if (unit && unit !== m.unit && !m.unit) m.unit = unit;
         return { ...k, name: m.name, unit, polarity, kpi_code: m.code };
       });
       const converted = [];
@@ -1475,16 +1512,17 @@ router.post('/import-individu', authenticateToken, authorizeRole('superadmin', '
             objective: `Konsolidasi ${m.name}`,
           });
         }
-        // Update polaritas/satuan master yang dipakai ulang agar selaras file Excel.
+        // Jangan update polaritas Master dari Excel — Master adalah sumber kebenaran.
+        // Satuan master hanya dilengkapi jika masih kosong.
         for (const m of reusedCodes.values()) {
-          if (!m.code) continue;
+          if (!m.code || !m.unit) continue;
           await conn.query(
-            'UPDATE master_kpis SET polarity = COALESCE(?, polarity), unit = COALESCE(?, unit) WHERE code = ?',
-            [m.polarity || null, m.unit || null, m.code]
+            "UPDATE master_kpis SET unit = COALESCE(unit, ?) WHERE code = ?",
+            [m.unit, m.code]
           ).catch(() => null);
           await conn.query(
-            "UPDATE kpis SET polarity = COALESCE(?, polarity), unit = COALESCE(?, unit) WHERE id = ? AND COALESCE(unit_type,'') = 'master'",
-            [m.polarity || null, m.unit || null, m.code]
+            "UPDATE kpis SET unit = COALESCE(unit, ?) WHERE id = ? AND COALESCE(unit_type,'') = 'master'",
+            [m.unit, m.code]
           ).catch(() => null);
         }
         for (const r of ready) {
@@ -2190,6 +2228,9 @@ router.put('/:id', authenticateToken, authorizeRole('superadmin', 'admin', 'user
     });
     // Hormati label satuan dari form; master hanya fallback jika kosong.
     kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, masterCode)) || 'percentage';
+    // Polaritas scorecard mengikuti Master KPI
+    const masterMetaUpdate = masterCode ? await getMasterMeta(db, masterCode) : null;
+    if (masterMetaUpdate?.polarity) kpi.polarity = masterMetaUpdate.polarity;
 
     await ensureKpiFormColumns(db);
     await db.query(
