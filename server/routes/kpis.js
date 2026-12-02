@@ -43,6 +43,9 @@ const {
   jabatanMatches,
   namesSimilar,
   findPairsByJabatan,
+  orgOfUnitName,
+  filterPairsByUnitTypes,
+  UNIT_TYPE_FILTERS,
   sanitizeKpi,
   lastClosedMonthIndexWib,
   trimTrailingZeroMonths,
@@ -1317,6 +1320,10 @@ router.post('/generate-templates', authenticateToken, authorizeRole('superadmin'
 router.post('/import-individu', authenticateToken, authorizeRole('superadmin', 'admin'), async (req, res) => {
   const dryRun = req.body?.dryRun !== false;
   const entries = Array.isArray(req.body?.entries) ? req.body.entries : [];
+  // Filter tipe unit kerja: kosong / 'all' = semua tipe; mis. ["kcp"] atau ["kck","kc"]
+  const unitTypes = Array.isArray(req.body?.unitTypes) ? req.body.unitTypes : [];
+  // Filter unit kantor spesifik: kosong = semua unit; match persis nama unit
+  const unitNames = Array.isArray(req.body?.unitNames) ? req.body.unitNames : [];
   if (!entries.length) return res.status(400).json({ message: 'Tidak ada blok jabatan di file' });
   if (entries.length > 1000) return res.status(400).json({ message: 'Maksimal 1000 blok jabatan per upload' });
 
@@ -1350,16 +1357,18 @@ router.post('/import-individu', authenticateToken, authorizeRole('superadmin', '
         });
         return;
       }
-      // Abaikan unit dari file — sebar ke SEMUA unit kantor yang punya jabatan cocok.
-      const pairs = findPairsByJabatan(pegawaiRows, fileJab);
+      // Abaikan unit dari file — sebar ke unit yang cocok jabatan + filter tipe/unit kerja.
+      const allPairs = findPairsByJabatan(pegawaiRows, fileJab);
+      const pairs = filterPairsByUnitTypes(allPairs, unitTypes, unitNames);
       if (!pairs.length) {
+        const reason = unitNames.length
+          ? `Tidak ada pegawai aktif dengan jabatan "${fileJab}" pada ${unitNames.length} unit kantor terpilih`
+          : allPairs.length
+          ? `Tidak ada pegawai aktif dengan jabatan "${fileJab}" pada tipe unit terpilih (${unitTypes.join(', ') || 'semua'})`
+          : `Tidak ada pegawai aktif dengan jabatan "${fileJab}" di unit kantor manapun`;
         expanded.push({
           entry,
-          match: {
-            pegawai: null,
-            via: 'jabatan',
-            reason: `Tidak ada pegawai aktif dengan jabatan "${fileJab}" di unit kantor manapun`,
-          },
+          match: { pegawai: null, via: 'jabatan', reason },
           ...baseMeta,
         });
         return;
@@ -2118,6 +2127,22 @@ async function updateCatalogGroup(req, existing, kpi) {
       for (const c of codes) await aggregateMasterFromChildren(db, c);
     } catch (e) {
       console.warn('master sync after catalog target update:', e.message);
+    }
+  }
+
+  // Polarity dipakai oleh GET /kpis dari master_kpis (applyMasterPolarityToRows menimpa
+  // polarity instance). Tanpa update master di sini, perubahan polaritas via katalog
+  // akan selalu "balik" ke nilai lama setelah reload — terlihat seperti gagal simpan.
+  if (changes.polarity) {
+    try {
+      const codes = [...new Set(rows.map((r) => r.kpi_code || r.parent_kpi_id).filter(Boolean))];
+      for (const c of codes) {
+        if (!c) continue;
+        await db.query('UPDATE master_kpis SET polarity = ? WHERE code = ?', [changes.polarity, c]).catch(() => null);
+        await db.query("UPDATE kpis SET polarity = ? WHERE id = ? AND COALESCE(unit_type,'') = 'master'", [changes.polarity, c]).catch(() => null);
+      }
+    } catch (e) {
+      console.warn('master sync after catalog polarity update:', e.message);
     }
   }
 
