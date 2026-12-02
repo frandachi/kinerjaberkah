@@ -5,7 +5,7 @@ const mysql = require('mysql2/promise');
 const inferUnitType = (unitName) => {
   if (!unitName) return 'divisi';
   const name = unitName.toUpperCase();
-  if (name.includes('KCK ') || name.includes('KORDINATOR') || name.includes('KOORDINATOR')) return 'kck';
+  if (name.includes('KCK ') || name.includes('KORDINATOR') || name.includes('KOORDINATOR')) return 'kc'; // KCK digabung ke KC
   if (name.includes('KCP ') || name.includes('CABANG PEMBANTU') || name.includes('CAPEM')) return 'kcp';
   if (name.includes('KC ') || name.includes('CABANG SYARIAH') || name.startsWith('CABANG ')) return 'kc';
   return 'divisi';

@@ -47,7 +47,7 @@ function isPemimpinUK(j=""){
 
 function isUnitKantorKpi(k){
   const t=String(k.unit_type||"").toLowerCase()||inferUT(k.unit_name||"");
-  if(!(t==="kck"||t==="kc"||t==="kcp"||t==="kk"))return!1;
+  if(t==="kck")t="kc";if(!(t==="kc"||t==="kcp"||t==="kk"))return!1;
   if(k.pic==="from-individu-pemimpin"||k.pic==="from-nilai-kantor-cabang")return!0;
   return isPemimpinUK(k.jabatan);
 }
@@ -64,7 +64,7 @@ function orgKind(name=""){
 
 function kpiOrg(k){
   const ut=String(k.unit_type||"").toLowerCase();
-  if(["divisi","departemen","ukk","unit","project","kck","kc","kcp"].includes(ut))return ut;
+  if(ut==="kck")return"kc";if(["divisi","departemen","ukk","unit","project","kc","kcp"].includes(ut))return ut;
   return orgKind(k.unit_name);
 }
 
@@ -109,7 +109,7 @@ function unitSourceRank(k){
   if(k.pic==="from-nilai-kantor-cabang")return 0;
   if(k.pic==="from-individu-pemimpin")return 0;
   const ut=String(k.unit_type||"").toLowerCase();
-  if(ut==="kck"||ut==="kc"||ut==="kcp"||ut==="kk")return 1;
+  if(ut==="kck")ut="kc";if(ut==="kc"||ut==="kcp"||ut==="kk")return 1;
   if(ut==="divisi"||ut==="departemen"||ut==="ukk"||ut==="unit"||ut==="project")return 2;
   if(ut==="pegawai")return 3;
   return 9;
@@ -120,7 +120,7 @@ function isUnitScorecardKpi(k){
   const pic=String(k&&k.pic||"");
   if(pic==="from-nilai-kantor-cabang"||pic==="from-individu-pemimpin")return!0;
   const ut=String(k&&k.unit_type||"").toLowerCase();
-  return["kck","kc","kcp","kk","divisi","departemen","ukk","unit","project"].includes(ut);
+  if(ut==="kck")ut="kc";return["kc","kcp","kk","divisi","departemen","ukk","unit","project"].includes(ut);
 }
 
 /** Satu nama KPI per unit — utamakan baris dengan target/realisasi lebih lengkap.
@@ -133,7 +133,7 @@ function dedupeUnitKpis(list){
       .filter(k=>{
         const ut=String(k.unit_type||"").toLowerCase();
         const pic=String(k.pic||"");
-        return pic==="from-nilai-kantor-cabang"||pic==="from-individu-pemimpin"||["kc","kck","kcp","kk"].includes(ut);
+        return pic==="from-nilai-kantor-cabang"||pic==="from-individu-pemimpin"||["kc","kck","kcp","kk"].includes(ut)||ut==="kck";
       })
       .map(k=>normUnitKey(k.unit_name))
       .filter(Boolean)
@@ -164,7 +164,6 @@ const TIPE=[
   {value:"ukk",label:"UKK"},
   {value:"unit",label:"Unit"},
   {value:"project",label:"Project"},
-  {value:"kck",label:"Cabang Utama (KCK)"},
   {value:"kc",label:"Kantor Cabang (KC)"},
   {value:"kcp",label:"Kantor Cabang Pembantu (KCP)"}
 ];

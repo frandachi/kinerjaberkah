@@ -26,7 +26,7 @@ const PERSPECTIVE_COLOR={
   internal_process:"#f59e0b",
   learning_growth:"#10b981"
 };
-const KANTOR_TYPES=new Set(["kck","kc","kcp","kk"]);
+const KANTOR_TYPES=new Set(["kc","kcp","kk"]); // kck digabung ke kc
 const SKIP_PIC=new Set(["from-individu-pemimpin","from-nilai-kantor-cabang"]);
 
 function normUnit(s){

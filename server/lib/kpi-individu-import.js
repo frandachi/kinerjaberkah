@@ -105,6 +105,68 @@ function findPairsByJabatan(pegawaiRows, jabatan) {
   return [...byPair.values()];
 }
 
+/**
+ * Klasifikasi tipe unit kerja dari nama unit (selaras orgOfUnit di sync-kpi-unit-from-pemimpin).
+ * Return salah satu: kck | kc | kcp | divisi | departemen | ukk | unit | project | null.
+ */
+function orgOfUnitName(name) {
+  const u = String(name || '').trim();
+  if (!u) return null;
+  if (/^divisi\b/i.test(u)) return 'divisi';
+  if (/^departemen/i.test(u)) return 'departemen';
+  if (/^ukk\b/i.test(u)) return 'ukk';
+  if (/^unit\b/i.test(u)) return 'unit';
+  if (/^project\b/i.test(u) || /^proyek\b/i.test(u)) return 'project';
+  if (/^cabang pembantu\b/i.test(u) || /^capem\b/i.test(u)) return 'kcp';
+  if (/^cabang utama\b/i.test(u) || /^cabang koordinator\b/i.test(u) || /^kck\b/i.test(u)) return 'kc'; // KCK digabung ke KC
+  if (/^cabang\b/i.test(u)) return 'kc';
+  return null;
+}
+
+const UNIT_TYPE_FILTERS = ['kc', 'kcp', 'divisi', 'departemen', 'ukk', 'unit', 'project', 'syariah', 'konvensional']; // kck → kc
+
+/**
+ * Filter pasangan pegawai berdasarkan daftar tipe unit kerja (unitTypes)
+ * dan/atau daftar nama unit spesifik (unitNames).
+ * - Tipe dasar: kck/kc/kcp/divisi/departemen/ukk/unit/project (berdasarkan prefix nama unit).
+ * - "syariah"     → unit kantor (KCK/KC/KCP) yang namanya mengandung "Syariah".
+ * - "konvensional" → unit kantor (KCK/KC/KCP) yang namanya TIDAK mengandung "Syariah".
+ * - unitNames non-kosong → hanya unit yang namanya ada di daftar (match persis, case-insensitive).
+ * - Semua filter digabung AND antar-kategori; dalam kategori digabung OR.
+ *   Kosong / 'all' → tanpa filter.
+ */
+function filterPairsByUnitTypes(pairs, unitTypes, unitNames) {
+  const wanted = (Array.isArray(unitTypes) ? unitTypes : [])
+    .map((t) => String(t || '').trim().toLowerCase())
+    .filter(Boolean);
+  const names = (Array.isArray(unitNames) ? unitNames : [])
+    .map((u) => String(u || '').trim())
+    .filter(Boolean);
+  let result = pairs;
+  if (wanted.length && !wanted.includes('all')) {
+    const base = wanted.filter((t) => t !== 'syariah' && t !== 'konvensional');
+    const hasSyariah = wanted.includes('syariah');
+    const hasKonvensional = wanted.includes('konvensional');
+    if (base.length) {
+      result = result.filter((p) => base.includes(orgOfUnitName(p.unit_name)));
+    }
+    if (hasSyariah || hasKonvensional) {
+      result = result.filter((p) => {
+        const org = orgOfUnitName(p.unit_name);
+        const isKantor = org === 'kc' || org === 'kcp'; // kck digabung ke kc
+        if (!isKantor) return false;
+        const isSyariahName = /syariah/i.test(String(p.unit_name || ''));
+        return (hasSyariah && isSyariahName) || (hasKonvensional && !isSyariahName);
+      });
+    }
+  }
+  if (names.length) {
+    const nameSet = new Set(names.map((u) => u.toLowerCase()));
+    result = result.filter((p) => nameSet.has(String(p.unit_name || '').trim().toLowerCase()));
+  }
+  return result;
+}
+
 function cleanNpp(v) {
   return normSpace(v)
     .replace(/^npp\s*[.:\-]?\s*/i, '')
@@ -424,6 +486,9 @@ module.exports = {
   normalizeJabatan,
   jabatanMatches,
   findPairsByJabatan,
+  orgOfUnitName,
+  filterPairsByUnitTypes,
+  UNIT_TYPE_FILTERS,
   cleanNpp,
   namesSimilar,
   buildPegawaiIndex,

@@ -17,11 +17,11 @@ function matchExportUnitType(row,type){
 }
 const Me=[{id:"konsolidasi",label:"Konsolidasi",icon:_e},{id:"per-unit",label:"Per Unit",icon:va},{id:"individu",label:"Individu",icon:wa},{id:"tren",label:"Analisis Tren",icon:Pa},{id:"export",label:"Export Data",icon:De}],He={financial:"#16a34a",customer:"#2563eb",internal_process:"#f59e0b",learning_growth:"#8b5cf6"},Va=[{id:"xlsx",label:"Excel",ext:".xlsx",icon:Ka},{id:"csv",label:"CSV",ext:".csv",icon:Ca},{id:"pdf",label:"PDF",ext:".pdf",icon:Ta}];
 /** Samakan dengan UI KPI Unit: skor ranking unit hanya dari scorecard unit, bukan KPI Individu pegawai. */
-function isUnitScorecardKpi(k){const pic=String(k&&k.pic||"");if(pic==="from-nilai-kantor-cabang"||pic==="from-individu-pemimpin")return!0;const ut=String(k&&k.unit_type||"").toLowerCase();return["kck","kc","kcp","kk","divisi","departemen","ukk","unit","project"].includes(ut)}
+function isUnitScorecardKpi(k){const pic=String(k&&k.pic||"");if(pic==="from-nilai-kantor-cabang"||pic==="from-individu-pemimpin")return!0;const ut=String(k&&k.unit_type||"").toLowerCase();return["kc","kcp","kk","divisi","departemen","ukk","unit","project"].includes("kck"===("kck")&&"kc"||ut)}
 function normKpiNameExp(s){return String(s||"").toLowerCase().replace(/\(konsolidasi\)/g,"").replace(/engangament/g,"engagement").replace(/\bindeks\b/g,"index").replace(/[\/().,_-]+/g," ").replace(/\s+/g," ").trim()}
 function monthFillCountExp(k,field){let o=k&&k[field];if(typeof o==="string"){try{o=JSON.parse(o||"{}")}catch{o={}}}if(!o||typeof o!=="object")return 0;return Object.values(o).filter(v=>v!=null&&v!=="").length}
 function unitDataScoreExp(k){const mt=monthFillCountExp(k,"monthly_target"),md=monthFillCountExp(k,"monthly_data"),hasAnnual=k&&k.target!=null&&String(k.target).trim()!==""&&String(k.target).trim()!=="0"?1:0;return mt*1000+md*10+hasAnnual}
-function unitSourceRankExp(k){if(k.pic==="from-nilai-kantor-cabang"||k.pic==="from-individu-pemimpin")return 0;const ut=String(k.unit_type||"").toLowerCase();if(["kck","kc","kcp","kk"].includes(ut))return 1;if(["divisi","departemen","ukk","unit","project"].includes(ut))return 2;return 9}
+function unitSourceRankExp(k){if(k.pic==="from-nilai-kantor-cabang"||k.pic==="from-individu-pemimpin")return 0;const ut=String(k.unit_type||"").toLowerCase();if(ut==="kck")ut="kc";if(["kc","kcp","kk"].includes(ut))return 1;if(["divisi","departemen","ukk","unit","project"].includes(ut))return 2;return 9}
 /** Satu nama KPI per unit (alias unit digabung via normUnitKey) — sama dengan KPI Unit UI. */
 function dedupeUnitKpisForExport(list){
   const best=new Map;

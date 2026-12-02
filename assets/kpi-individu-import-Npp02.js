@@ -16,6 +16,51 @@ const STATUS = {
 
 const MATCH_VIA = { jabatan: "cocok via jabatan" };
 
+// Tipe unit kerja untuk filter import (selaras orgOfUnitName di backend)
+const UNIT_TYPE_OPTIONS = [
+  { value: "syariah", label: "Kantor Cabang Syariah" },
+  { value: "konvensional", label: "Kantor Cabang Konvensional" },
+  { value: "kc", label: "Kantor Cabang (KC)" },
+  { value: "kcp", label: "Kantor Cabang Pembantu (KCP)" },
+  { value: "divisi", label: "Divisi" },
+  { value: "departemen", label: "Departemen" },
+  { value: "ukk", label: "UKK" },
+  { value: "unit", label: "Unit KP" },
+  { value: "project", label: "Project / Proyek" },
+];
+
+// Klasifikasi tipe unit dari nama (mirror orgOfUnitName di backend) — untuk menyaring daftar unit di dropdown
+function orgOfUnitNameClient(name) {
+  const u = String(name || "").trim();
+  if (!u) return "";
+  if (/^divisi\b/i.test(u)) return "divisi";
+  if (/^departemen/i.test(u)) return "departemen";
+  if (/^ukk\b/i.test(u)) return "ukk";
+  if (/^unit\b/i.test(u)) return "unit";
+  if (/^project\b/i.test(u) || /^proyek\b/i.test(u)) return "project";
+  if (/^cabang pembantu\b/i.test(u) || /^capem\b/i.test(u)) return "kcp";
+  if (/^cabang utama\b/i.test(u) || /^cabang koordinator\b/i.test(u) || /^kck\b/i.test(u)) return "kc"; // KCK digabung ke KC
+  if (/^cabang\b/i.test(u)) return "kc";
+  return "";
+}
+
+function unitMatchesTypes(name, types) {
+  if (!types.length) return true;
+  const org = orgOfUnitNameClient(name);
+  const base = types.filter((t) => t !== "syariah" && t !== "konvensional");
+  const hasSya = types.includes("syariah");
+  const hasKon = types.includes("konvensional");
+  if (base.length && !base.includes(org)) return false;
+  if (hasSya || hasKon) {
+    const isKantor = org === "kc" || org === "kcp"; // kck digabung ke kc
+    if (!isKantor) return false;
+    const sya = /syariah/i.test(String(name || ""));
+    if (hasSya && !sya) return false;
+    if (hasKon && sya) return false;
+  }
+  return true;
+}
+
 const PERSPECTIVE_LABEL = {
   financial: "Financial",
   customer: "Customer",
@@ -42,6 +87,97 @@ function readFile(file) {
   });
 }
 
+/** Dropdown multi-pilih unit kantor dengan pencarian; daftar mengikuti filter tipe; tinggi dibatasi + scroll. */
+function UnitMultiSelect({ units, selected, onToggle, onClear }) {
+  const [open, setOpen] = c.useState(false);
+  const [q, setQ] = c.useState("");
+  const ref = c.useRef(null);
+  c.useEffect(() => {
+    if (!open) return;
+    const onDoc = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+  const qNorm = q.trim().toLowerCase();
+  const filtered = units
+    .filter((u) => u.toLowerCase().includes(qNorm))
+    .slice(0, 200);
+  return n.jsxs("div", {
+    className: "relative w-full max-w-2xl",
+    ref,
+    children: [
+      n.jsxs("div", {
+        className: "flex items-center gap-2",
+        children: [
+          n.jsx("button", {
+            type: "button",
+            onClick: () => setOpen((v) => !v),
+            className: "flex-1 flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-left hover:border-blue-400",
+            children: [
+              selected.length
+                ? n.jsxs("span", { className: "truncate", children: [n.jsx("strong", { children: selected.length }), " unit kantor dipilih"] })
+                : n.jsx("span", { className: "text-slate-500", children: "Semua unit kantor (tanpa filter unit)" }),
+              n.jsx("span", { className: "text-slate-400", children: open ? "▲" : "▼" }),
+            ],
+          }),
+          selected.length > 0 &&
+            n.jsx(Button, { variant: "outline", onClick: onClear, children: "Kosongkan" }),
+        ],
+      }),
+      selected.length > 0 &&
+        n.jsx("div", {
+          className: "flex flex-wrap gap-1.5 mt-2 max-h-24 overflow-y-auto",
+          children: selected.map((u) =>
+            n.jsxs("span", {
+              className: "inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 px-2 py-0.5 text-xs",
+              children: [
+                u,
+                n.jsx("button", { type: "button", className: "text-blue-400 hover:text-red-600", onClick: () => onToggle(u), children: "×" }),
+              ],
+            }, u)
+          ),
+        }),
+      open &&
+        n.jsxs("div", {
+          className: "absolute z-30 mt-2 w-full rounded-lg border border-slate-200 bg-white shadow-lg",
+          children: [
+            n.jsx("div", { className: "p-2 border-b border-slate-100", children:
+              n.jsx("input", {
+                autoFocus: true,
+                value: q,
+                onChange: (e) => setQ(e.target.value),
+                placeholder: "Cari unit kantor…",
+                className: "w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200",
+              })
+            }),
+            n.jsx("div", { className: "max-h-56 overflow-y-auto", children:
+              filtered.length === 0
+                ? n.jsx("div", { className: "px-3 py-4 text-sm text-slate-400", children: "Tidak ada unit cocok" })
+                : filtered.map((u) => {
+                    const on = selected.includes(u);
+                    return n.jsxs("button", {
+                      type: "button",
+                      onClick: () => onToggle(u),
+                      className: "flex w-full items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-slate-50 " + (on ? "bg-blue-50" : ""),
+                      children: [
+                        n.jsx("span", { className: "flex h-4 w-4 items-center justify-center rounded border " + (on ? "bg-blue-600 border-blue-600 text-white" : "border-slate-300"), children: on ? "✓" : "" }),
+                        n.jsx("span", { className: "truncate", children: u }),
+                      ],
+                    }, u);
+                  })
+            }),
+            n.jsxs("div", { className: "px-3 py-2 border-t border-slate-100 text-xs text-slate-500 flex justify-between", children: [
+              n.jsxs("span", { children: [units.length, " unit kantor"] }),
+              n.jsx("button", { type: "button", className: "text-blue-600 hover:underline", onClick: () => units.forEach((u) => { if (!selected.includes(u)) onToggle(u); }), children: "Pilih semua" }),
+            ] }),
+          ],
+        }),
+    ],
+  });
+}
+
 function KpiIndividuImport() {
   const fileRef = c.useRef(null);
   const [fileName, setFileName] = c.useState("");
@@ -49,11 +185,41 @@ function KpiIndividuImport() {
   const [skipped, setSkipped] = c.useState([]);
   const [result, setResult] = c.useState(null);
   const [busy, setBusy] = c.useState("");
+  // Filter tipe unit kerja: kosong = semua tipe. Nilai: kck/kc/kcp/divisi/departemen/ukk/unit/project/syariah/konvensional
+  const [unitTypes, setUnitTypes] = c.useState([]);
+  // Filter unit kantor spesifik (multi-pilih): kosong = semua unit
+  const [unitNames, setUnitNames] = c.useState([]);
+  const [allUnits, setAllUnits] = c.useState([]);
 
-  const check = async (list) => {
+  c.useEffect(() => {
+    let alive = true;
+    api.get("/units").then((list) => {
+      if (alive && Array.isArray(list)) setAllUnits(list);
+    }).catch(() => null);
+    return () => { alive = false; };
+  }, []);
+
+  const toggleUnitType = (t) => {
+    setUnitTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+  };
+  const toggleUnitName = (u) => {
+    setUnitNames((prev) => (prev.includes(u) ? prev.filter((x) => x !== u) : [...prev, u]));
+  };
+  // Daftar unit di dropdown mengikuti filter tipe unit kerja yang aktif
+  const unitsForDropdown = c.useMemo(
+    () => allUnits.filter((u) => unitMatchesTypes(u, unitTypes)),
+    [allUnits, unitTypes]
+  );
+
+  const check = async (list, types, names) => {
     setBusy("check");
     try {
-      setResult(await api.post("/kpis/import-individu", { dryRun: true, entries: list }));
+      setResult(await api.post("/kpis/import-individu", {
+        dryRun: true,
+        entries: list,
+        unitTypes: types ?? unitTypes,
+        unitNames: names ?? unitNames,
+      }));
     } catch (err) {
       setResult(null);
       toast.error(err.message || "Gagal memeriksa data");
@@ -89,13 +255,14 @@ function KpiIndividuImport() {
   const save = async () => {
     const ready = result ? result.summary.ready - result.summary.saved : 0;
     if (!ready) return;
+    const scopeLabel = unitTypes.length ? unitTypes.join(", ") : "semua tipe unit";
     const ok = window.confirm(
-      `Simpan KPI untuk ${ready} unit+jabatan?\n\nKPI individu lama pada unit + jabatan tersebut akan diganti.`
+      `Simpan KPI untuk ${ready} unit+jabatan (lingkup: ${scopeLabel})?\n\nKPI individu lama pada unit + jabatan tersebut akan diganti.`
     );
     if (!ok) return;
     setBusy("save");
     try {
-      const res = await api.post("/kpis/import-individu", { dryRun: false, entries });
+      const res = await api.post("/kpis/import-individu", { dryRun: false, entries, unitTypes, unitNames });
       setResult(res);
       toast.success(`${res.summary.saved} unit+jabatan tersimpan (${res.summary.kpis} KPI)`);
     } catch (err) {
@@ -170,6 +337,49 @@ function KpiIndividuImport() {
             }),
             n.jsx("input", { type: "file", ref: fileRef, className: "hidden", accept: ".xlsx, .xls", onChange: onFile }),
             n.jsxs("div", {
+              className: "w-full max-w-2xl mb-4 text-left",
+              children: [
+                n.jsxs("div", { className: "text-xs font-semibold text-slate-700 mb-2", children: ["Filter Tipe Unit Kerja (kosongkan = semua tipe)"] }),
+                n.jsx("div", {
+                  className: "flex flex-wrap gap-2",
+                  children: UNIT_TYPE_OPTIONS.map((opt) => {
+                    const active = unitTypes.includes(opt.value);
+                    return n.jsx(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: () => toggleUnitType(opt.value),
+                        className:
+                          "rounded-full border px-3 py-1 text-xs font-medium transition " +
+                          (active
+                            ? "bg-blue-600 border-blue-600 text-white shadow-sm"
+                            : "bg-white border-slate-300 text-slate-600 hover:border-blue-400 hover:text-blue-700"),
+                        children: opt.label,
+                      },
+                      opt.value
+                    );
+                  }),
+                }),
+                n.jsxs("div", { className: "text-xs text-slate-500 mt-1.5", children: [
+                  unitTypes.length
+                    ? ["KPI hanya disebar ke: ", n.jsx("strong", { key: "s", children: unitTypes.join(", ") })]
+                    : "KPI disebar ke semua tipe unit yang punya jabatan cocok.",
+                ] }),
+                n.jsxs("div", { className: "text-xs font-semibold text-slate-700 mt-4 mb-2", children: ["Unit Kantor (bisa pilih lebih dari satu — kosongkan = semua unit)"] }),
+                n.jsx(UnitMultiSelect, {
+                  units: unitsForDropdown,
+                  selected: unitNames,
+                  onToggle: toggleUnitName,
+                  onClear: () => setUnitNames([]),
+                }),
+                n.jsxs("div", { className: "text-xs text-slate-500 mt-1.5", children: [
+                  unitNames.length
+                    ? ["KPI hanya disebar ke ", n.jsx("strong", { key: "n", children: unitNames.length }), " unit terpilih di atas."]
+                    : "KPI disebar ke semua unit kantor yang lolos filter tipe.",
+                ] }),
+              ],
+            }),
+            n.jsxs("div", {
               className: "flex flex-col sm:flex-row gap-4 mb-2 flex-wrap justify-center",
               children: [
                 n.jsx(Button, {
@@ -201,7 +411,14 @@ function KpiIndividuImport() {
                   n.jsxs("div", {
                     children: [
                       n.jsx("div", { className: "font-semibold text-slate-900", children: "Pratinjau Pencocokan" }),
-                      n.jsxs("div", { className: "text-xs text-slate-500", children: ["File: ", fileName] }),
+                      n.jsxs("div", { className: "text-xs text-slate-500", children: [
+                        "File: ",
+                        fileName,
+                        unitTypes.length > 0 &&
+                          n.jsx("span", { className: "ml-2 inline-block rounded-full bg-blue-50 border border-blue-200 text-blue-700 px-2 py-0.5", children: `Tipe: ${unitTypes.join(", ")}` }),
+                        unitNames.length > 0 &&
+                          n.jsx("span", { className: "ml-2 inline-block rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 px-2 py-0.5", children: `Unit: ${unitNames.length} terpilih` }),
+                      ] }),
                     ],
                   }),
                   n.jsxs("div", {
@@ -213,8 +430,7 @@ function KpiIndividuImport() {
                         disabled: !!busy || !entries.length,
                         children: busy === "check" ? "Memeriksa..." : "Periksa Ulang",
                       }),
-                      n.jsx(Button, { variant: "outline", onClick: reset, disabled: !!busy, children: "Reset" }),
-                      n.jsx(Button, {
+                      n.jsx(Button, { variant: "outline", onClick: reset, disabled: !!busy, children: "Reset" }),                      n.jsx(Button, {
                         onClick: save,
                         disabled: !!busy || !pending,
                         children: busy === "save" ? "Menyimpan..." : `Simpan ${pending} Unit+Jabatan`,

@@ -1,9 +1,9 @@
-const LEVEL_ORDER = ['corporate', 'divisi', 'kck', 'kc', 'kcp'];
+const LEVEL_ORDER = ['corporate', 'divisi', 'kc', 'kcp']; // KCK digabung ke KC
 
 function inferLevelUnit(unitName) {
   if (!unitName) return 'divisi';
   const name = unitName.toUpperCase();
-  if (name.includes('KOORDINATOR') || name.includes('KORDINATOR')) return 'kck';
+  // KCK digabung ke KC: Cabang Utama / Koordinator → kc
   if (name.includes('CABANG PEMBANTU') || name.includes('CAPEM')) return 'kcp';
   if (name.startsWith('CABANG ') || name.includes('KANTOR CABANG') || name.includes('CABANG SYARIAH')) return 'kc';
   if (name.includes('DIREKTUR') || name.includes('DIREKSI')) return 'corporate';
@@ -16,7 +16,7 @@ async function getGapSummary(db) {
     FROM (
       SELECT u.unit_name, u.jabatan, COUNT(*) AS jumlah_pegawai,
         CASE
-          WHEN UPPER(u.unit_name) LIKE '%KOORDINATOR%' OR UPPER(u.unit_name) LIKE '%KORDINATOR%' THEN 'kck'
+          WHEN UPPER(u.unit_name) LIKE '%KOORDINATOR%' OR UPPER(u.unit_name) LIKE '%KORDINATOR%' THEN 'kc'
           WHEN UPPER(u.unit_name) LIKE '%CABANG PEMBANTU%' OR UPPER(u.unit_name) LIKE '%CAPEM%' THEN 'kcp'
           WHEN UPPER(u.unit_name) LIKE 'CABANG %' OR UPPER(u.unit_name) LIKE '%KANTOR CABANG%' OR UPPER(u.unit_name) LIKE '%CABANG SYARIAH%' THEN 'kc'
           WHEN UPPER(u.unit_name) LIKE '%DIREKTUR%' OR UPPER(u.unit_name) LIKE '%DIREKSI%' THEN 'corporate'
@@ -38,7 +38,7 @@ async function getGapSummary(db) {
     FROM (
       SELECT DISTINCT jabatan, unit_name,
         CASE
-          WHEN UPPER(unit_name) LIKE '%KOORDINATOR%' OR UPPER(unit_name) LIKE '%KORDINATOR%' THEN 'kck'
+          WHEN UPPER(unit_name) LIKE '%KOORDINATOR%' OR UPPER(unit_name) LIKE '%KORDINATOR%' THEN 'kc'
           WHEN UPPER(unit_name) LIKE '%CABANG PEMBANTU%' OR UPPER(unit_name) LIKE '%CAPEM%' THEN 'kcp'
           WHEN UPPER(unit_name) LIKE 'CABANG %' OR UPPER(unit_name) LIKE '%KANTOR CABANG%' OR UPPER(unit_name) LIKE '%CABANG SYARIAH%' THEN 'kc'
           WHEN UPPER(unit_name) LIKE '%DIREKTUR%' OR UPPER(unit_name) LIKE '%DIREKSI%' THEN 'corporate'
@@ -86,7 +86,7 @@ async function getGapList(db, { type = 'no_kpi', level = 'all', search = '' } = 
       FROM (
         SELECT p.id AS pegawai_id, p.name, p.npp, p.jabatan, p.unit_name,
           CASE
-            WHEN UPPER(p.unit_name) LIKE '%KOORDINATOR%' OR UPPER(p.unit_name) LIKE '%KORDINATOR%' THEN 'kck'
+            WHEN UPPER(p.unit_name) LIKE '%KOORDINATOR%' OR UPPER(p.unit_name) LIKE '%KORDINATOR%' THEN 'kc'
             WHEN UPPER(p.unit_name) LIKE '%CABANG PEMBANTU%' OR UPPER(p.unit_name) LIKE '%CAPEM%' THEN 'kcp'
             WHEN UPPER(p.unit_name) LIKE 'CABANG %' OR UPPER(p.unit_name) LIKE '%KANTOR CABANG%' OR UPPER(p.unit_name) LIKE '%CABANG SYARIAH%' THEN 'kc'
             WHEN UPPER(p.unit_name) LIKE '%DIREKTUR%' OR UPPER(p.unit_name) LIKE '%DIREKSI%' THEN 'corporate'
@@ -128,7 +128,7 @@ async function getGapList(db, { type = 'no_kpi', level = 'all', search = '' } = 
       FROM (
         SELECT unit_name, jabatan, COUNT(*) AS kpi_count,
           CASE
-            WHEN UPPER(unit_name) LIKE '%KOORDINATOR%' OR UPPER(unit_name) LIKE '%KORDINATOR%' THEN 'kck'
+            WHEN UPPER(unit_name) LIKE '%KOORDINATOR%' OR UPPER(unit_name) LIKE '%KORDINATOR%' THEN 'kc'
             WHEN UPPER(unit_name) LIKE '%CABANG PEMBANTU%' OR UPPER(unit_name) LIKE '%CAPEM%' THEN 'kcp'
             WHEN UPPER(unit_name) LIKE 'CABANG %' OR UPPER(unit_name) LIKE '%KANTOR CABANG%' OR UPPER(unit_name) LIKE '%CABANG SYARIAH%' THEN 'kc'
             WHEN UPPER(unit_name) LIKE '%DIREKTUR%' OR UPPER(unit_name) LIKE '%DIREKSI%' THEN 'corporate'
@@ -156,7 +156,7 @@ async function getGapList(db, { type = 'no_kpi', level = 'all', search = '' } = 
     FROM (
       SELECT u.unit_name, u.jabatan, COUNT(*) AS jumlah_pegawai,
         CASE
-          WHEN UPPER(u.unit_name) LIKE '%KOORDINATOR%' OR UPPER(u.unit_name) LIKE '%KORDINATOR%' THEN 'kck'
+          WHEN UPPER(u.unit_name) LIKE '%KOORDINATOR%' OR UPPER(u.unit_name) LIKE '%KORDINATOR%' THEN 'kc'
           WHEN UPPER(u.unit_name) LIKE '%CABANG PEMBANTU%' OR UPPER(u.unit_name) LIKE '%CAPEM%' THEN 'kcp'
           WHEN UPPER(u.unit_name) LIKE 'CABANG %' OR UPPER(u.unit_name) LIKE '%KANTOR CABANG%' OR UPPER(u.unit_name) LIKE '%CABANG SYARIAH%' THEN 'kc'
           WHEN UPPER(u.unit_name) LIKE '%DIREKTUR%' OR UPPER(u.unit_name) LIKE '%DIREKSI%' THEN 'corporate'

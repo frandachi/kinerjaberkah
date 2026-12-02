@@ -788,7 +788,7 @@ router.get('/', authenticateToken, async (req, res) => {
     if (isParentCascade) {
       // Opsi KPI Induk untuk form cascading (boleh diakses role user)
       whereClauses.push(
-        "unit_type IN ('corporate','divisi','bidang','kck','kc','kcp','unit_kp')"
+        "unit_type IN ('corporate','divisi','bidang','kc','kcp','unit_kp')" // kck digabung ke kc
       );
 
       // Filter ketat ke unit induk organisasi (unit-induk.json / cabInduk)

@@ -28,7 +28,7 @@ function isCabangPembantuUnit(unitName) {
 
 function inferUnitType(unitName) {
   const name = (unitName || '').toUpperCase();
-  if (name.includes('KORDINATOR') || name.includes('KOORDINATOR')) return 'kck';
+  if (name.includes('KORDINATOR') || name.includes('KOORDINATOR')) return 'kc'; // KCK digabung ke KC
   if (name.includes('CABANG PEMBANTU') || name.includes('CAPEM')) return 'kcp';
   if (name.startsWith('CABANG ') || name.includes('KC ')) return 'kc';
   return 'kc';

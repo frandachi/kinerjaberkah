@@ -238,7 +238,7 @@ async function seed() {
       if (unitLower.includes('divisi')) {
         unit_type = 'divisi';
       } else if (unitLower.includes('koordinator')) {
-        unit_type = 'kck';
+        unit_type = 'kc'; // KCK digabung ke KC
       } else if (unitLower.includes('cabang pembantu')) {
         unit_type = 'kcp';
       } else if (unitLower.includes('cabang')) {

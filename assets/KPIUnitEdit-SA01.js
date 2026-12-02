@@ -19,7 +19,6 @@ const UNIT_TYPES = [
   { value: "ukk", label: "UKK" },
   { value: "unit", label: "Unit" },
   { value: "project", label: "Project" },
-  { value: "kck", label: "KCK" },
   { value: "kc", label: "KC" },
   { value: "kcp", label: "KCP / Capem / KK" },
 ];

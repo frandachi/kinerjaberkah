@@ -67,7 +67,6 @@ function loadJsonTemplates() {
   if (jsonTemplatesCache) return jsonTemplatesCache;
   const root = path.join(__dirname, '../..');
   const files = {
-    kck: 'kpi_kck.json',
     kc: 'kpi_kc.json',
     kcp: 'kpi_kcp.json',
     pelaksana: 'kpi_pelaksana.json',
@@ -96,8 +95,10 @@ function normalizePerspective(p) {
 
 function matchKcJabatan(jabatan) {
   const j = (jabatan || '').toLowerCase();
+  if (j.includes('wakil pemimpin cabang koordinator')) return 'Wakil Pemimpin Cabang Koordinator';
   if (j.includes('wakil pemimpin cabang')) return 'Wakil Pemimpin Cabang';
-  if (j.includes('pemimpin cabang koordinator')) return null;
+  // KCK digabung ke KC: Pemimpin Cabang Koordinator ikut template KC
+  if (j.includes('pemimpin cabang koordinator')) return 'Pemimpin Cabang Koordinator Kelas 1';
   if (j.includes('pemimpin cabang')) return 'Pemimpin Cabang Kelas 1';
   if (j.includes('pemimpin seksi kredit produktif')) return 'Pemimpin Seksi Kredit Produktif & Dana';
   if (j.includes('pemimpin seksi konsumer')) return 'Pemimpin Seksi Konsumer';
@@ -136,15 +137,6 @@ function matchKcpJabatan(jabatan) {
   return null;
 }
 
-function matchKckJabatan(jabatan) {
-  const j = (jabatan || '').toLowerCase();
-  if (j.includes('pemimpin cabang koordinator')) return 'Pemimpin Cabang Koordinator Kelas 1';
-  if (j.includes('wakil pemimpin')) return 'Wakil Pemimpin Cabang Koordinator';
-  if (j.includes('professional manager')) return 'Professional Manager';
-  if (j.includes('pelaksana')) return 'Pelaksana';
-  return null;
-}
-
 function findJsonTemplate(levelUnit, jabatan) {
   const templates = loadJsonTemplates();
   let matchedKey = null;
@@ -156,9 +148,6 @@ function findJsonTemplate(levelUnit, jabatan) {
   } else if (levelUnit === 'kcp') {
     matchedKey = matchKcpJabatan(jabatan);
     jsonKey = 'kcp';
-  } else if (levelUnit === 'kck') {
-    matchedKey = matchKckJabatan(jabatan);
-    jsonKey = 'kck';
   }
 
   if (!matchedKey || !jsonKey) return null;

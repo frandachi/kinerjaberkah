@@ -65,7 +65,7 @@ function orgOfUnit(name) {
   if (/^unit\b/i.test(u)) return 'unit';
   if (/^project\b/i.test(u) || /^proyek\b/i.test(u)) return 'project';
   if (/^cabang pembantu\b/i.test(u) || /^capem\b/i.test(u)) return 'kcp';
-  if (/^cabang utama\b/i.test(u) || /^cabang koordinator\b/i.test(u) || /^kck\b/i.test(u)) return 'kck';
+  if (/^cabang utama\b/i.test(u) || /^cabang koordinator\b/i.test(u) || /^kck\b/i.test(u)) return 'kc'; // KCK digabung ke KC
   if (/^cabang\b/i.test(u)) return 'kc';
   return null;
 }
@@ -76,14 +76,13 @@ function unitTypeOfOrg(org) {
   if (org === 'ukk') return 'ukk';
   if (org === 'unit') return 'unit';
   if (org === 'project') return 'project';
-  if (org === 'kck') return 'kck';
   if (org === 'kc') return 'kc';
   if (org === 'kcp') return 'kcp';
   return 'divisi';
 }
 
 function isUnitKantorOrg(org) {
-  return org === 'kck' || org === 'kc' || org === 'kcp';
+  return org === 'kc' || org === 'kcp'; // kck digabung ke kc
 }
 
 function isHead(org, jabatan) {
@@ -413,7 +412,7 @@ async function syncKpiUnitFromPemimpin(db) {
       // Jangan hapus KPI Excel Nilai Kantor Cabang
       const [delUp] = await conn.query(
         `DELETE FROM kpis
-         WHERE COALESCE(unit_type,'') IN ('divisi','departemen','ukk','unit','project','kck','kc','kcp')
+         WHERE COALESCE(unit_type,'') IN ('divisi','departemen','ukk','unit','project','kc','kcp')
            AND COALESCE(pic,'') NOT IN (?, 'from-nilai-kantor-cabang')
            AND unit_name IN (?)`,
         [PIC, names]
