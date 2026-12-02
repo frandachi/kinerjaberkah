@@ -362,6 +362,15 @@ function stabilizeIndeks(actual, target, polarity) {
   return 1;
 }
 
+/** Nama KPI tindak lanjut / penyelesaian temuan audit → Maximize B (lock Master IBP-10/25). */
+function isTemuanTindakLanjutMaximizeB(name) {
+  const s = String(name || '');
+  return (
+    (/penyelesa+iaan?\s+temuan\s+audit/i.test(s) && /komitmen/i.test(s)) ||
+    (/temuan/i.test(s) && /audit/i.test(s) && /komitmen/i.test(s))
+  );
+}
+
 function polarityForScore(kpi) {
   const raw = String(kpi && kpi.polarity || '').trim().toLowerCase();
   const name = String(kpi && kpi.name || '');
@@ -415,8 +424,7 @@ function polarityForScore(kpi) {
   }
   if ((raw === '' || raw === 'minimize') && /\bnpl\b|\bnpf\b/i.test(name)) return 'minimize_c';
   if ((raw === '' || raw === 'minimize') && /cost\s*of\s*fund/i.test(name)) return 'minimize_a';
-  if (x <= high) return 2;
-  return 1;
+  return raw || 'maximize_a';
 }
 
 /**
