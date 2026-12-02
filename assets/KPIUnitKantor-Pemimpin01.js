@@ -164,6 +164,7 @@ const TIPE=[
   {value:"ukk",label:"UKK"},
   {value:"unit",label:"Unit"},
   {value:"project",label:"Project"},
+  {value:"kck",label:"Cabang Utama (KCK)"},
   {value:"kc",label:"Kantor Cabang (KC)"},
   {value:"kcp",label:"Kantor Cabang Pembantu (KCP)"}
 ];
