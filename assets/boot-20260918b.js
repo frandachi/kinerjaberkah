@@ -23,7 +23,7 @@
   // puluhan MB (MonthLine 650KB, dll) di setiap deploy.
   const BASE = "/kinerjaberkah/assets/";
   const CANON = "index-CdyJlLvAQ.js";
-  const VERSION = "20261202r";
+  const VERSION = "20261202s";
   try { localStorage.removeItem("kb_periode_settings"); } catch {}
   const LS_KEY = "kb_index_cache_v";
 
@@ -72,6 +72,9 @@
     if (prev !== VERSION) {
       versionChanged = true;
       localStorage.setItem(LS_KEY, VERSION);
+      // Bersihkan cache polaritas lama agar band Master terbaru (mis. Minimize B 40/60/80/120)
+      // selalu di-refetch dari /parameters/polaritas, bukan dari salinan localStorage lama.
+      try { localStorage.removeItem("kb_polaritas"); } catch {}
       if (prev) {
         try { await Promise.all(SHIMS.map((u) => fetch(u, { cache: "reload", credentials: "same-origin" }).catch(() => null))); } catch {}
         location.reload();
