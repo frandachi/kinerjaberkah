@@ -7,7 +7,7 @@ const f = [
 
 const kbBatasPreset = { A: [60, 100, 105, 110], B: [80, 100, 110, 120], C: [60, 100, 120, 140] };
 const kbMinA = [60, 100, 110, 120];
-const kbMinB = [40, 60, 80, 100];
+const kbMinB = [40, 60, 80, 120];
 const kbMinC = [0.25, 1, 2, 3];
 function kbRowBatas(row, skala) {
   const fromList = Array.isArray(row && row.batas) ? row.batas.map(Number) : [row && row.batas2, row && row.batas3, row && row.batas4, row && row.batas5].map(Number);
@@ -90,6 +90,18 @@ function kbIndeks(p, polarity, unit, ps) {
   return kbIndeksFrom(p, (kbPol[kode] && kbPol[kode].batas) || kbBatasPreset.A);
 }
 
+/** Samakan skala % bila R/T tercampur rasio (0,95) vs persen (95). */
+function kbNormMaxPctPair(actual, target) {
+  let a = parseFloat(actual);
+  let t = parseFloat(target);
+  if (!Number.isFinite(a) || !Number.isFinite(t) || t === 0) return { a, t };
+  const ratio = a / t;
+  if (!(ratio > 3 || ratio < 0.05)) return { a, t };
+  if (a > 0 && a <= 1.5 && Math.abs(t) >= 10) return { a: a * 100, t };
+  if (Math.abs(t) > 0 && Math.abs(t) <= 1.5 && Math.abs(a) >= 10) return { a, t: t * 100 };
+  return { a, t };
+}
+
 function b(t, i, l = 'maximize', s = {}) {
   const a = parseFloat(t);
   const e = parseFloat(i);
@@ -106,7 +118,8 @@ function b(t, i, l = 'maximize', s = {}) {
     return (e / a) * 100;
   }
   if (e < 0 && n === 'maximize') {
-    return (1 + (a - e) / Math.abs(e)) * 100;
+    const neg = kbNormMaxPctPair(a, e);
+    return (1 + (neg.a - neg.t) / Math.abs(neg.t)) * 100;
   }
   if (e === 0) {
     if (a === 0) return 100;
@@ -119,7 +132,9 @@ function b(t, i, l = 'maximize', s = {}) {
     if (a < r) return r !== 0 ? (a / r) * 100 : a === 0 ? 100 : 0;
     return a !== 0 ? (o / a) * 100 : 0;
   }
-  return (a / e) * 100;
+  const norm = kbNormMaxPctPair(a, e);
+  if (!Number.isFinite(norm.a) || !Number.isFinite(norm.t) || norm.t === 0) return 0;
+  return (norm.a / norm.t) * 100;
 }
 
 export { f as P, b as c, c as n, kbSkala as s, kbIndeks as i };

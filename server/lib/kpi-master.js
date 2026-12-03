@@ -4,6 +4,7 @@
  */
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
+const { normalizeUnit } = require('./kpi-scoring');
 
 const PERSPECTIVE_PREFIX = {
   financial: 'FIN',
@@ -424,7 +425,122 @@ async function ensureMasterCodeForKpi(db, { name, perspective, unit, polarity } 
 async function getMasterUnit(db, code) {
   if (!code) return null;
   const [rows] = await db.query('SELECT unit FROM master_kpis WHERE code = ? LIMIT 1', [code]);
-  return rows.length && rows[0].unit ? rows[0].unit : null;
+  if (!rows.length || !rows[0].unit) return null;
+  return normalizeUnit(rows[0].unit);
+}
+
+/** Meta master (polarity/unit/name) by code. Unit dinormalisasi ke tipe kanonik. */
+async function getMasterMeta(db, code) {
+  if (!code) return null;
+  const [rows] = await db.query(
+    'SELECT code, name, polarity, unit, perspective FROM master_kpis WHERE code = ? LIMIT 1',
+    [code]
+  );
+  if (!rows.length) return null;
+  const meta = rows[0];
+  if (meta.unit) meta.unit = normalizeUnit(meta.unit);
+  return meta;
+}
+
+/** Index polaritas master: byCode + byName (termasuk match_names). Unit dinormalisasi ke tipe kanonik. */
+async function loadMasterPolarityIndex(db) {
+  await ensureSchema(db);
+  const [rows] = await db.query(
+    'SELECT code, name, polarity, unit, perspective, match_names FROM master_kpis'
+  );
+  const byCode = new Map();
+  const byName = new Map();
+  for (const m of rows) {
+    const code = String(m.code || '').trim().toUpperCase();
+    if (code) byCode.set(code, m);
+    // Kanonikalisasi unit master: label lama ("Juta Rupiah", "%", "Skor", …) → tipe baku
+    m.unitCanon = normalizeUnit(m.unit);
+    if (m.unitCanon) m.unit = m.unitCanon;
+    const names = new Set([String(m.name || '').trim().toLowerCase()]);
+    let aliases = [];
+    try {
+      aliases = typeof m.match_names === 'string'
+        ? JSON.parse(m.match_names || '[]')
+        : (m.match_names || []);
+    } catch {
+      aliases = [];
+    }
+    if (!Array.isArray(aliases)) aliases = [];
+    for (const a of aliases) {
+      const n = String(a || '').trim().toLowerCase();
+      if (n) names.add(n);
+    }
+    const gk = groupKeyForName(m.name);
+    if (gk) names.add(gk);
+    for (const n of names) {
+      if (n && !byName.has(n)) byName.set(n, m);
+    }
+  }
+  return { byCode, byName };
+}
+
+function resolveMasterForKpi(index, kpi) {
+  if (!index || !kpi) return null;
+  const code = String(kpi.kpi_code || kpi.parent_kpi_id || '').trim().toUpperCase();
+  if (code && index.byCode.has(code)) return index.byCode.get(code);
+  const name = String(kpi.name || '').trim().toLowerCase();
+  if (name && index.byName.has(name)) return index.byName.get(name);
+  const gk = groupKeyForName(kpi.name);
+  if (gk && index.byName.has(gk)) return index.byName.get(gk);
+  return null;
+}
+
+/** Overlay polaritas + satuan dari master ke baris scorecard. */
+function applyMasterPolarityToRows(rows, index, { syncUnit = true } = {}) {
+  if (!Array.isArray(rows) || !index) return rows || [];
+  return rows.map((row) => {
+    if (!row || String(row.unit_type || '') === 'master') return row;
+    const master = resolveMasterForKpi(index, row);
+    if (!master || !master.polarity) return row;
+    const next = { ...row, polarity: master.polarity };
+    if (syncUnit && master.unit) next.unit = master.unit;
+    return next;
+  });
+}
+
+/**
+ * Samakan polaritas DAN satuan semua KPI unit/individu dengan master_kpis.
+ * Match: kpi_code / parent_kpi_id, lalu nama / alias.
+ * Unit master dinormalisasi ke tipe kanonik (percentage/currency/score/number).
+ */
+async function syncChildrenPolarityFromMaster(db) {
+  const index = await loadMasterPolarityIndex(db);
+  const [rows] = await db.query(
+    `SELECT id, name, polarity, unit, kpi_code, parent_kpi_id, unit_type
+     FROM kpis
+     WHERE COALESCE(unit_type, '') <> 'master'`
+  );
+  let updated = 0;
+  let updatedUnit = 0;
+  let matched = 0;
+  const batch = [];
+  for (const r of rows) {
+    const master = resolveMasterForKpi(index, r);
+    if (!master || !master.polarity) continue;
+    matched += 1;
+    const child = String(r.polarity || '').trim().toLowerCase();
+    const mp = String(master.polarity || '').trim().toLowerCase();
+    const childUnit = String(r.unit || '').trim().toLowerCase();
+    const masterUnit = String(master.unit || '').trim().toLowerCase();
+    const needsUnit = masterUnit && childUnit !== masterUnit;
+    if (child === mp && !needsUnit) continue;
+    batch.push([master.polarity, masterUnit || null, r.id]);
+    if (needsUnit) updatedUnit += 1;
+  }
+  for (const [polarity, unit, id] of batch) {
+    if (unit) {
+      await db.query('UPDATE kpis SET polarity = ?, unit = ? WHERE id = ?', [polarity, unit, id]);
+    } else {
+      await db.query('UPDATE kpis SET polarity = ? WHERE id = ?', [polarity, id]);
+    }
+    updated += 1;
+  }
+  return { checked: rows.length, matched, updated, updatedUnit, masters: index.byCode.size };
 }
 
 async function ensureMasterParentRow(db, meta) {
@@ -818,10 +934,18 @@ async function syncChildMasterLink(db, kpiRow) {
 
   const code = await resolveMasterCodeForName(db, kpiRow.name);
   if (code) {
-    await db.query(
-      'UPDATE kpis SET parent_kpi_id = ?, kpi_code = ? WHERE id = ?',
-      [code, code, kpiRow.id]
-    );
+    const meta = await getMasterMeta(db, code);
+    if (meta && meta.polarity) {
+      await db.query(
+        'UPDATE kpis SET parent_kpi_id = ?, kpi_code = ?, polarity = ? WHERE id = ?',
+        [code, code, meta.polarity, kpiRow.id]
+      );
+    } else {
+      await db.query(
+        'UPDATE kpis SET parent_kpi_id = ?, kpi_code = ? WHERE id = ?',
+        [code, code, kpiRow.id]
+      );
+    }
     return aggregateMasterFromChildren(db, code);
   }
 
@@ -872,6 +996,11 @@ module.exports = {
   resolveMasterCodeForName,
   ensureMasterCodeForKpi,
   getMasterUnit,
+  getMasterMeta,
+  loadMasterPolarityIndex,
+  resolveMasterForKpi,
+  applyMasterPolarityToRows,
+  syncChildrenPolarityFromMaster,
   ensureSchema,
   ensureMasterParentRow,
   buildMasterPlanFromDb,

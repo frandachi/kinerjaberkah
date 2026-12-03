@@ -56,6 +56,117 @@ function normalizeJabatan(v) {
   return normSpace(v).toLowerCase();
 }
 
+/**
+ * Cocokkan jabatan file ke jabatan pegawai (frasa utuh, case-insensitive).
+ * Contoh:
+ *   "Customer Service" → "Customer Service Cabang Kelas 2"
+ *                     → "Head Customer Service Cabang Koordinator Kelas 1"
+ *   "Pemimpin Cabang"  → "Pemimpin Cabang Kelas 1"
+ *                     ≠ "Pemimpin Cabang Pembantu …" / "Pemimpin Cabang Koordinator …"
+ *                       (kecuali kata itu sudah ada di jabatan file)
+ */
+function jabatanMatches(fileJab, pegawaiJab) {
+  const f = normalizeJabatan(fileJab);
+  const p = normalizeJabatan(pegawaiJab);
+  if (!f || !p) return false;
+  if (f === p) return true;
+
+  // Frasa file harus muncul sebagai kata utuh di jabatan pegawai (bukan substring acak).
+  const esc = f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(?:^|\\s)(${esc})(?=\\s|$)`);
+  const m = p.match(re);
+  if (!m || m.index == null) return false;
+
+  const after = p.slice(m.index + m[0].length).trim();
+  // "Pemimpin Cabang" jangan ikut ke "... Pembantu/Koordinator" kecuali file menyebutnya.
+  if (!/\bpembantu\b/.test(f) && /^pembantu\b/.test(after)) return false;
+  if (!/\bko+ordinator\b/.test(f) && /^ko+ordinator\b/.test(after)) return false;
+  return true;
+}
+
+/**
+ * Semua pasangan unik (unit_name, jabatan) pegawai aktif yang cocok kolom JABATAN file.
+ * Satu baris wakil pegawai per pasangan (untuk isi PIC / metadata).
+ */
+function findPairsByJabatan(pegawaiRows, jabatan) {
+  const hits = (pegawaiRows || []).filter((row) => {
+    const status = String(row.status || 'aktif').toLowerCase();
+    if (status && status !== 'aktif' && status !== 'active' && status !== '') return false;
+    return jabatanMatches(jabatan, row.jabatan);
+  });
+  const byPair = new Map();
+  for (const row of hits) {
+    const unitName = normSpace(row.unit_name);
+    const jab = normSpace(row.jabatan);
+    if (!unitName || !jab) continue;
+    const key = `${unitName.toLowerCase()}|${jab.toLowerCase()}`;
+    if (!byPair.has(key)) byPair.set(key, row);
+  }
+  return [...byPair.values()];
+}
+
+/**
+ * Klasifikasi tipe unit kerja dari nama unit (selaras orgOfUnit di sync-kpi-unit-from-pemimpin).
+ * Return salah satu: kck | kc | kcp | divisi | departemen | ukk | unit | project | null.
+ */
+function orgOfUnitName(name) {
+  const u = String(name || '').trim();
+  if (!u) return null;
+  if (/^divisi\b/i.test(u)) return 'divisi';
+  if (/^departemen/i.test(u)) return 'departemen';
+  if (/^ukk\b/i.test(u)) return 'ukk';
+  if (/^unit\b/i.test(u)) return 'unit';
+  if (/^project\b/i.test(u) || /^proyek\b/i.test(u)) return 'project';
+  if (/^cabang pembantu\b/i.test(u) || /^capem\b/i.test(u)) return 'kcp';
+  if (/^cabang utama\b/i.test(u) || /^cabang koordinator\b/i.test(u) || /^kck\b/i.test(u)) return 'kc'; // KCK digabung ke KC
+  if (/^cabang\b/i.test(u)) return 'kc';
+  return null;
+}
+
+const UNIT_TYPE_FILTERS = ['kc', 'kcp', 'divisi', 'departemen', 'ukk', 'unit', 'project', 'syariah', 'konvensional']; // kck → kc
+
+/**
+ * Filter pasangan pegawai berdasarkan daftar tipe unit kerja (unitTypes)
+ * dan/atau daftar nama unit spesifik (unitNames).
+ * - Tipe dasar: kck/kc/kcp/divisi/departemen/ukk/unit/project (berdasarkan prefix nama unit).
+ * - "syariah"     → unit kantor (KCK/KC/KCP) yang namanya mengandung "Syariah".
+ * - "konvensional" → unit kantor (KCK/KC/KCP) yang namanya TIDAK mengandung "Syariah".
+ * - unitNames non-kosong → hanya unit yang namanya ada di daftar (match persis, case-insensitive).
+ * - Semua filter digabung AND antar-kategori; dalam kategori digabung OR.
+ *   Kosong / 'all' → tanpa filter.
+ */
+function filterPairsByUnitTypes(pairs, unitTypes, unitNames) {
+  const wanted = (Array.isArray(unitTypes) ? unitTypes : [])
+    .map((t) => String(t || '').trim().toLowerCase())
+    .filter(Boolean);
+  const names = (Array.isArray(unitNames) ? unitNames : [])
+    .map((u) => String(u || '').trim())
+    .filter(Boolean);
+  let result = pairs;
+  if (wanted.length && !wanted.includes('all')) {
+    const base = wanted.filter((t) => t !== 'syariah' && t !== 'konvensional');
+    const hasSyariah = wanted.includes('syariah');
+    const hasKonvensional = wanted.includes('konvensional');
+    if (base.length) {
+      result = result.filter((p) => base.includes(orgOfUnitName(p.unit_name)));
+    }
+    if (hasSyariah || hasKonvensional) {
+      result = result.filter((p) => {
+        const org = orgOfUnitName(p.unit_name);
+        const isKantor = org === 'kc' || org === 'kcp'; // kck digabung ke kc
+        if (!isKantor) return false;
+        const isSyariahName = /syariah/i.test(String(p.unit_name || ''));
+        return (hasSyariah && isSyariahName) || (hasKonvensional && !isSyariahName);
+      });
+    }
+  }
+  if (names.length) {
+    const nameSet = new Set(names.map((u) => u.toLowerCase()));
+    result = result.filter((p) => nameSet.has(String(p.unit_name || '').trim().toLowerCase()));
+  }
+  return result;
+}
+
 function cleanNpp(v) {
   return normSpace(v)
     .replace(/^npp\s*[.:\-]?\s*/i, '')
@@ -84,17 +195,25 @@ function buildPegawaiIndex(rows) {
   const byNpp = new Map();
   const byHead = new Map();
   const byName = new Map();
+  const byJabatan = new Map();
+  const byUnitJabatan = new Map();
   const push = (map, key, row) => {
     if (!key) return;
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(row);
   };
   for (const row of rows) {
+    const status = String(row.status || 'aktif').toLowerCase();
+    if (status && status !== 'aktif' && status !== 'active') continue;
     push(byNpp, cleanNpp(row.npp), row);
     push(byHead, nppHead(row.npp), row);
     push(byName, normalizeName(row.name), row);
+    const j = normalizeJabatan(row.jabatan);
+    push(byJabatan, j, row);
+    const u = normalizeJabatan(row.unit_name);
+    if (j && u) push(byUnitJabatan, `${u}|${j}`, row);
   }
-  return { byNpp, byHead, byName };
+  return { byNpp, byHead, byName, byJabatan, byUnitJabatan };
 }
 
 function pickByJabatan(cands, jabatan) {
@@ -109,37 +228,35 @@ function pickByName(cands, nama) {
   return hit.length === 1 ? hit[0] : null;
 }
 
-/** @returns {{ pegawai: object|null, via: string, reason?: string }} */
-function matchPegawai(index, { npp, nama, jabatan, unit_name: unitName }) {
-  const full = cleanNpp(npp);
-  if (full && index.byNpp.has(full)) {
-    const cands = index.byNpp.get(full);
-    const one = cands.length === 1 ? cands[0] : pickByName(cands, nama);
-    if (one) return { pegawai: one, via: 'npp' };
+/**
+ * Import KPI individu berbasis JABATAN (bukan NPP/nama).
+ * @returns {{ pegawai: object|null, via: string, reason?: string }}
+ */
+function matchPegawai(index, { jabatan }, pegawaiRows = null) {
+  const j = normSpace(jabatan);
+  if (!j) {
+    return {
+      pegawai: null,
+      via: '',
+      reason: 'Jabatan kosong di file — import KPI individu memakai kolom JABATAN',
+    };
   }
 
-  const head = nppHead(npp);
-  if (head && index.byHead.has(head)) {
-    const cands = index.byHead.get(head);
-    const one = cands.length === 1 ? cands[0] : (pickByName(cands, nama) || pickByJabatan(cands, jabatan));
-    if (one) return { pegawai: one, via: 'npp' };
-  }
+  const rows = Array.isArray(pegawaiRows) && pegawaiRows.length
+    ? pegawaiRows
+    : [...(index?.byNpp?.values() || [])].flat();
 
-  const nm = normalizeName(nama);
-  if (nm && index.byName.has(nm)) {
-    let cands = index.byName.get(nm);
-    if (cands.length > 1 && unitName) {
-      const u = normalizeJabatan(unitName);
-      const byUnit = cands.filter((c) => normalizeJabatan(c.unit_name) === u);
-      if (byUnit.length) cands = byUnit;
-    }
-    const one = cands.length === 1 ? cands[0] : pickByJabatan(cands, jabatan);
-    if (one) return { pegawai: one, via: 'nama' };
-    return { pegawai: null, via: 'nama', reason: `Nama "${normSpace(nama)}" dimiliki ${cands.length} pegawai; lengkapi NPP` };
+  // Unit dari file diabaikan; sebar ke semua unit yang punya jabatan cocok.
+  const pairs = findPairsByJabatan(rows, j);
+  if (!pairs.length) {
+    return {
+      pegawai: null,
+      via: 'jabatan',
+      reason: `Tidak ada pegawai aktif dengan jabatan "${j}" di unit kantor manapun`,
+    };
   }
-
-  if (!full && !nm) return { pegawai: null, via: '', reason: 'Nama dan NPP kosong di file' };
-  return { pegawai: null, via: '', reason: 'Pegawai tidak ditemukan berdasarkan NPP maupun nama' };
+  // Satu wakil; ekspansi ke semua unit dilakukan di route import-individu.
+  return { pegawai: pairs[0], via: 'jabatan', pairs };
 }
 
 function toNumberOrNull(v) {
@@ -367,6 +484,11 @@ module.exports = {
   normSpace,
   normalizeName,
   normalizeJabatan,
+  jabatanMatches,
+  findPairsByJabatan,
+  orgOfUnitName,
+  filterPairsByUnitTypes,
+  UNIT_TYPE_FILTERS,
   cleanNpp,
   namesSimilar,
   buildPegawaiIndex,

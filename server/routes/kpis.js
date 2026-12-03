@@ -14,12 +14,16 @@ const {
   getMutationAllowedMonths,
   MONTHS: REALISASI_MONTHS,
 } = require('../lib/kpi-realisasi-lock');
-const { getClosedMonths } = require('../lib/periode-kalender');
+const { getClosedMonths, isIndividuKpiRow } = require('../lib/periode-kalender');
 const {
   setupMasterKpiFin01,
   setupAllMasterKpis,
   ensureMasterCodeForKpi,
   getMasterUnit,
+  getMasterMeta,
+  loadMasterPolarityIndex,
+  applyMasterPolarityToRows,
+  syncChildrenPolarityFromMaster,
   aggregateMasterFromChildren,
   syncChildMasterLink,
   reaggregateIfChildOrMaster,
@@ -36,9 +40,12 @@ const { syncKpiIndividuFromUnit } = require('../lib/sync-kpi-individu-from-unit'
 const {
   normSpace,
   normalizeJabatan,
+  jabatanMatches,
   namesSimilar,
-  buildPegawaiIndex,
-  matchPegawai,
+  findPairsByJabatan,
+  orgOfUnitName,
+  filterPairsByUnitTypes,
+  UNIT_TYPE_FILTERS,
   sanitizeKpi,
   lastClosedMonthIndexWib,
   trimTrailingZeroMonths,
@@ -51,6 +58,40 @@ const {
 
 function isMasterKpiId(id) {
   return typeof id === 'string' && /^KPI-[A-Z]+-\d+$/i.test(id);
+}
+
+/**
+ * Perluas filter jabatan pendek ("Customer Service") ke judul penuh di unit
+ * ("Customer Service Cabang Kelas 2", "Head Customer Service …").
+ */
+async function expandJabatanFilter(dbConn, filterJabatan, unitName) {
+  const fj = String(filterJabatan || '').trim();
+  if (!fj) return [];
+  const unit = String(unitName || '').trim();
+  let candidates = [];
+  if (unit) {
+    const [rows] = await dbConn.query(
+      `SELECT DISTINCT jabatan AS jabatan FROM kpis
+         WHERE unit_name = ? AND jabatan IS NOT NULL AND TRIM(jabatan) <> ''
+       UNION
+       SELECT DISTINCT jabatan FROM pegawai
+         WHERE unit_name = ? AND jabatan IS NOT NULL AND TRIM(jabatan) <> ''`,
+      [unit, unit]
+    );
+    candidates = rows.map((r) => r.jabatan).filter(Boolean);
+  } else {
+    const [rows] = await dbConn.query(
+      `SELECT DISTINCT jabatan FROM kpis
+       WHERE jabatan = ? OR jabatan LIKE ? OR jabatan LIKE ?
+       LIMIT 300`,
+      [fj, `${fj} %`, `% ${fj} %`]
+    );
+    candidates = rows.map((r) => r.jabatan).filter(Boolean);
+  }
+  const matched = candidates.filter(
+    (j) => normalizeJabatan(j) === normalizeJabatan(fj) || jabatanMatches(fj, j)
+  );
+  return matched.length ? [...new Set(matched)] : [fj];
 }
 
 /** Persist free-typed objective into master objectives table. */
@@ -123,6 +164,16 @@ function normalizeKpiWritePayload(kpi) {
   // Indeks manual Average Index Excel: fraksi 1–5 (mis. 1.4, 4.6). 0/kosong = hitung otomatis.
   const manual = parseFloat(indeks);
   out.manual_indeks = Number.isFinite(manual) && manual > 0 && manual <= 5.5 ? manual : null;
+  // Normalisasi numerik target/weight/actual: string "3,5"→3.5, kosong/invalid→null.
+  // Tanpa ini, payload "" dari form bisa menyebabkan silent 0 atau query warning; null = target belum diset.
+  const toNumOrNull = (val) => {
+    if (val === '' || val === null || val === undefined) return null;
+    const n = typeof val === 'number' ? val : parseFloat(String(val).replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  };
+  out.target = toNumOrNull(out.target);
+  out.weight = toNumOrNull(out.weight);
+  out.actual = toNumOrNull(out.actual);
   return out;
 }
 
@@ -190,11 +241,28 @@ async function assertUniqueKpiName(dbConn, { name, unit_name, jabatan, excludeId
   }
 }
 
+function parseMonthlyJsonSafe(v, fallback = {}) {
+  // JSON korup/kosong jangan bikin route 500 — kembalikan fallback ({}).
+  if (v === null || v === undefined) return fallback;
+  if (typeof v === 'object') return v;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s) return fallback;
+    try {
+      const parsed = JSON.parse(s);
+      return parsed && typeof parsed === 'object' ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
 function parseKpiJsonFields(k) {
   return {
     ...k,
-    monthly_data: typeof k.monthly_data === 'string' ? JSON.parse(k.monthly_data) : (k.monthly_data || {}),
-    monthly_target: typeof k.monthly_target === 'string' ? JSON.parse(k.monthly_target) : (k.monthly_target || {}),
+    monthly_data: parseMonthlyJsonSafe(k.monthly_data, {}),
+    monthly_target: parseMonthlyJsonSafe(k.monthly_target, {}),
     monthly_data_locked: parseLockedMonths(k.monthly_data_locked),
     monthly_submitted: (() => {
       const raw = k.monthly_submitted;
@@ -300,6 +368,17 @@ router.post('/master/setup-all', authenticateToken, authorizeRole('superadmin', 
   } catch (error) {
     console.error('setup all master error:', error.message);
     res.status(500).json({ message: 'Gagal setup master KPI: ' + error.message });
+  }
+});
+
+/** Samakan polaritas + satuan seluruh KPI unit/individu dengan Master KPI */
+router.post('/sync-polarity-from-master', authenticateToken, authorizeRole('superadmin', 'admin'), auditMiddleware('SYNC_POLARITY_FROM_MASTER'), async (req, res) => {
+  try {
+    const result = await syncChildrenPolarityFromMaster(db);
+    res.json({ message: 'Polaritas & satuan scorecard disamakan dengan Master KPI', ...result });
+  } catch (error) {
+    console.error('sync polarity from master error:', error.message);
+    res.status(500).json({ message: 'Gagal sync polaritas: ' + error.message });
   }
 });
 
@@ -602,7 +681,15 @@ router.get('/catalog', authenticateToken, async (req, res) => {
       // Lock polarisasi khusus
       const nm = String(row.name || '');
       if (/pembiayaan\s*syariah/i.test(nm) && /dblm/i.test(nm)) row.polarity = 'maximize_a';
-      if (/penyelesa+iaan?\s+temuan\s+audit/i.test(nm) && /komitmen/i.test(nm)) row.polarity = 'maximize_b';
+      if (
+        /penyelesa+iaan?\s+temuan/i.test(nm) ||
+        (/tindak\s*lanjut/i.test(nm) && /(temuan|komitmen|audit)/i.test(nm)) ||
+        (/temuan/i.test(nm) && /audit/i.test(nm) && /komitmen/i.test(nm))
+      ) {
+        if (!/penurunan\s*jumlah\s*temuan/i.test(nm) && !(/jumlah\s*temuan/i.test(nm) && !/penyelesa/i.test(nm))) {
+          row.polarity = 'maximize_b';
+        }
+      }
     }
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private, max-age=0');
     res.setHeader('Pragma', 'no-cache');
@@ -728,7 +815,7 @@ router.get('/', authenticateToken, async (req, res) => {
     if (isParentCascade) {
       // Opsi KPI Induk untuk form cascading (boleh diakses role user)
       whereClauses.push(
-        "unit_type IN ('corporate','divisi','bidang','kck','kc','kcp','unit_kp')"
+        "unit_type IN ('corporate','divisi','bidang','kc','kcp','unit_kp')" // kck digabung ke kc
       );
 
       // Filter ketat ke unit induk organisasi (unit-induk.json / cabInduk)
@@ -856,8 +943,9 @@ router.get('/', authenticateToken, async (req, res) => {
         }
       }
       if (filterJabatan) {
-        whereClauses.push('jabatan = ?');
-        queryParams.push(String(filterJabatan));
+        const jabs = await expandJabatanFilter(db, filterJabatan, unitName);
+        whereClauses.push(`jabatan IN (${jabs.map(() => '?').join(',')})`);
+        queryParams.push(...jabs);
       }
       if (filterUnitType) {
         whereClauses.push('unit_type = ?');
@@ -883,10 +971,20 @@ router.get('/', authenticateToken, async (req, res) => {
 
     const [kpis] = await db.query(queryStr, queryParams);
 
-    const parsedKpis = (isParentCascade || fieldMode === 'list' || fieldMode === 'summary'
+    let parsedKpis = (isParentCascade || fieldMode === 'list' || fieldMode === 'summary'
       ? kpis
       : kpis.map(parseKpiJsonFields)
     ).map((k) => ({ ...k, parent_kpi_manual: extractParentManual(k), pic: k.pic || '' }));
+
+    // Scorecard unit/individu: polaritas selalu dari Master KPI
+    if (!isParentCascade) {
+      try {
+        const masterPolIdx = await loadMasterPolarityIndex(db);
+        parsedKpis = applyMasterPolarityToRows(parsedKpis, masterPolIdx);
+      } catch (e) {
+        console.warn('apply master polarity on GET /kpis:', e.message);
+      }
+    }
 
     if (isParentCascade || fieldMode === 'list' || fieldMode === 'summary') {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private, max-age=0');
@@ -957,6 +1055,9 @@ router.post('/', authenticateToken, authorizeRole('superadmin', 'admin', 'user')
     });
     // Hormati label satuan dari form (mis. Peringkat); jangan collapse ke kode tipe.
     kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, masterCode)) || 'percentage';
+    // Polaritas scorecard mengikuti Master KPI
+    const masterMetaCreate = masterCode ? await getMasterMeta(db, masterCode) : null;
+    if (masterMetaCreate?.polarity) kpi.polarity = masterMetaCreate.polarity;
 
     await ensureKpiFormColumns(db);
     await db.query(
@@ -977,6 +1078,182 @@ router.post('/', authenticateToken, authorizeRole('superadmin', 'admin', 'user')
     res.status(201).json(parseKpiJsonFields(newKpis[0]));
   } catch (error) {
     console.error('Create KPI error:', error.message);
+    if (error.status === 409) {
+      return res.status(409).json({ message: error.message });
+    }
+    res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+});
+
+/**
+ * Tambah 1 KPI individu ke semua pasangan (unit_name, jabatan) yang punya pegawai aktif
+ * dengan jabatan terpilih. Contoh: jabatan "Teller" → semua unit yang punya Teller.
+ * Body: field KPI + jabatan (wajib). Opsional: unit_name (filter 1 unit), match=exact|contains|auto.
+ */
+router.post('/by-jabatan', authenticateToken, authorizeRole('superadmin', 'admin'), auditMiddleware('CREATE_KPI_BY_JABATAN'), async (req, res) => {
+  try {
+    let kpi = normalizeKpiWritePayload(req.body || {});
+    const jabatanInput = String(kpi.jabatan || req.body.jabatan || '').trim();
+    if (!kpi.name) {
+      return res.status(400).json({ message: 'Nama KPI wajib diisi' });
+    }
+    if (!jabatanInput) {
+      return res.status(400).json({ message: 'Jabatan wajib dipilih' });
+    }
+
+    const matchMode = String(req.body.match || 'auto').toLowerCase();
+    const unitFilter = String(req.body.unit_name || '').trim();
+    const jabKey = jabatanInput.toLowerCase();
+
+    const baseWhere = [
+      "jabatan IS NOT NULL AND TRIM(jabatan) != '' AND jabatan != '-'",
+      "COALESCE(status, 'aktif') = 'aktif'",
+      "unit_name IS NOT NULL AND TRIM(unit_name) != ''",
+    ];
+    const params = [];
+    if (unitFilter) {
+      baseWhere.push('unit_name = ?');
+      params.push(unitFilter);
+    }
+
+    const fetchPairs = async (mode) => {
+      const where = [...baseWhere];
+      const p = [...params];
+      if (mode === 'contains') {
+        where.push('LOWER(jabatan) LIKE ?');
+        p.push(`%${jabKey}%`);
+      } else {
+        where.push('LOWER(TRIM(jabatan)) = ?');
+        p.push(jabKey);
+      }
+      const [rows] = await db.query(
+        `SELECT DISTINCT unit_name, jabatan FROM pegawai WHERE ${where.join(' AND ')} ORDER BY unit_name, jabatan`,
+        p
+      );
+      return rows || [];
+    };
+
+    let pairs = [];
+    let usedMatch = matchMode === 'contains' ? 'contains' : 'exact';
+    if (matchMode === 'contains') {
+      pairs = await fetchPairs('contains');
+    } else if (matchMode === 'exact') {
+      pairs = await fetchPairs('exact');
+    } else {
+      pairs = await fetchPairs('exact');
+      if (!pairs.length) {
+        pairs = await fetchPairs('contains');
+        usedMatch = 'contains';
+      }
+    }
+
+    if (!pairs.length) {
+      return res.status(404).json({
+        message: `Tidak ada pegawai aktif dengan jabatan "${jabatanInput}"${unitFilter ? ` di unit "${unitFilter}"` : ''}.`,
+        created: 0,
+        skipped: 0,
+        pairs: [],
+      });
+    }
+
+    try {
+      if (kpi.objective) {
+        await ensureObjectiveRow(db, { name: kpi.objective, perspective: kpi.perspective });
+      }
+      const strat = await ensureStrategyRow(db, {
+        name: kpi.name,
+        perspective: kpi.perspective,
+        unit: kpi.unit,
+        description: kpi.description,
+        formula: kpi.formula,
+        objectiveName: kpi.objective,
+      });
+      if (strat?.id && !kpi.strategy_id) kpi.strategy_id = strat.id;
+    } catch (e) {
+      console.warn('ensure objective/strategy on create-by-jabatan:', e.message);
+    }
+
+    const masterCode = await ensureMasterCodeForKpi(db, {
+      name: kpi.name,
+      perspective: kpi.perspective,
+      unit: kpi.unit,
+      polarity: kpi.polarity,
+    });
+    kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, masterCode)) || 'percentage';
+    const masterMetaJab = masterCode ? await getMasterMeta(db, masterCode) : null;
+    if (masterMetaJab?.polarity) kpi.polarity = masterMetaJab.polarity;
+
+    await ensureKpiFormColumns(db);
+
+    let created = 0;
+    let skipped = 0;
+    const createdRows = [];
+    const skippedRows = [];
+    const ts = Date.now();
+
+    for (let i = 0; i < pairs.length; i++) {
+      const pair = pairs[i];
+      const unitName = String(pair.unit_name || '').trim();
+      const jabatan = String(pair.jabatan || '').trim();
+      if (!unitName || !jabatan) continue;
+
+      try {
+        await assertUniqueKpiName(db, {
+          name: kpi.name,
+          unit_name: unitName,
+          jabatan,
+          unit_type: 'pegawai',
+        });
+      } catch (dupErr) {
+        if (dupErr.status === 409) {
+          skipped += 1;
+          skippedRows.push({ unit_name: unitName, jabatan, reason: 'duplicate' });
+          continue;
+        }
+        throw dupErr;
+      }
+
+      const id = `kpi_${ts}_${i}_${Math.floor(Math.random() * 1e6)}`;
+      await db.query(
+        'INSERT INTO kpis (id, kpi_code, name, perspective, unit, polarity, target, actual, weight, unit_name, jabatan, strategy_id, monthly_data, monthly_target, unit_type, parent_kpi_id, parent_kpi_manual, pic, status, description, formula, objective, manual_indeks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          id, masterCode, kpi.name, kpi.perspective, kpi.unit, kpi.polarity || 'maximize', kpi.target ?? 0, kpi.actual ?? 0, kpi.weight ?? 0,
+          unitName, jabatan, kpi.strategy_id || null, JSON.stringify(kpi.monthly_data || {}), JSON.stringify(kpi.monthly_target || {}),
+          'pegawai', masterCode, kpi.parent_kpi_manual || null, null,
+          kpi.status || 'Draft', kpi.description || null, kpi.formula || null, kpi.objective || null, kpi.manual_indeks
+        ]
+      );
+      created += 1;
+      createdRows.push({ id, unit_name: unitName, jabatan });
+    }
+
+    if (masterCode && created > 0) {
+      try { await aggregateMasterFromChildren(db, masterCode); } catch (e) { console.warn('master aggregate after create-by-jabatan:', e.message); }
+    }
+
+    if (created === 0 && skipped > 0) {
+      return res.status(409).json({
+        message: `KPI "${kpi.name}" sudah ada di semua ${skipped} unit/jabatan yang cocok.`,
+        created: 0,
+        skipped,
+        match: usedMatch,
+        jabatan: jabatanInput,
+        pairs: skippedRows,
+      });
+    }
+
+    res.status(201).json({
+      message: `KPI ditambahkan ke ${created} unit/jabatan` + (skipped ? ` (${skipped} dilewati karena sudah ada)` : ''),
+      created,
+      skipped,
+      match: usedMatch,
+      jabatan: jabatanInput,
+      unit_filter: unitFilter || null,
+      pairs: createdRows,
+      skipped_pairs: skippedRows,
+    });
+  } catch (error) {
+    console.error('Create KPI by jabatan error:', error.message);
     if (error.status === 409) {
       return res.status(409).json({ message: error.message });
     }
@@ -1039,7 +1316,7 @@ router.post('/generate-templates', authenticateToken, authorizeRole('superadmin'
           `INSERT INTO kpis (id, name, perspective, unit, polarity, target, actual, weight, unit_name, jabatan, strategy_id, monthly_data, unit_type, status, description, formula, objective)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            id, kpi.name, kpi.perspective, kpi.unit, kpi.polarity || 'maximize', kpi.target || '', kpi.actual || 0, kpi.weight || 0,
+            id, kpi.name, kpi.perspective, kpi.unit, kpi.polarity || 'maximize', kpi.target ?? null, kpi.actual || 0, kpi.weight || 0,
             kpi.unit_name, kpi.jabatan, null, JSON.stringify(kpi.monthly_data || {}),
             kpi.unit_type || 'pegawai', kpi.status || 'Draft',
             kpi.description || null, kpi.formula || null, kpi.objective || null,
@@ -1070,41 +1347,83 @@ router.post('/generate-templates', authenticateToken, authorizeRole('superadmin'
 router.post('/import-individu', authenticateToken, authorizeRole('superadmin', 'admin'), async (req, res) => {
   const dryRun = req.body?.dryRun !== false;
   const entries = Array.isArray(req.body?.entries) ? req.body.entries : [];
-  if (!entries.length) return res.status(400).json({ message: 'Tidak ada data pegawai di file' });
-  if (entries.length > 1000) return res.status(400).json({ message: 'Maksimal 1000 pegawai per upload' });
+  // Filter tipe unit kerja: kosong / 'all' = semua tipe; mis. ["kcp"] atau ["kck","kc"]
+  const unitTypes = Array.isArray(req.body?.unitTypes) ? req.body.unitTypes : [];
+  // Filter unit kantor spesifik: kosong = semua unit; match persis nama unit
+  const unitNames = Array.isArray(req.body?.unitNames) ? req.body.unitNames : [];
+  if (!entries.length) return res.status(400).json({ message: 'Tidak ada blok jabatan di file' });
+  if (entries.length > 1000) return res.status(400).json({ message: 'Maksimal 1000 blok jabatan per upload' });
 
   try {
     await ensureKpiFormColumns(db);
     await ensureMasterSchema(db);
-    const [pegawaiRows] = await db.query('SELECT id, name, npp, jabatan, unit_name FROM pegawai');
-    const index = buildPegawaiIndex(pegawaiRows);
+    const [pegawaiRows] = await db.query(
+      "SELECT id, name, npp, jabatan, unit_name, status FROM pegawai WHERE COALESCE(status,'aktif') IN ('aktif','active','')"
+    );
 
-    const seenPegawai = new Map();
     const seenPair = new Map();
     const maxMonthIdx = lastClosedMonthIndexWib();
-    const matches = entries.map((entry) => matchPegawai(index, entry));
-    // Blok yang jabatannya sama dengan data pegawai diproses lebih dulu, agar menang saat duplikat/konflik.
-    const jabatanFits = (i) => {
-      const p = matches[i].pegawai;
-      return p && entries[i].jabatan && normalizeJabatan(entries[i].jabatan) === normalizeJabatan(p.jabatan) ? 0 : 1;
-    };
-    const order = entries.map((_, i) => i).sort((a, b) => jabatanFits(a) - jabatanFits(b) || a - b);
-    const results = new Array(entries.length);
-    for (const i of order) results[i] = evaluate(entries[i], i, matches[i]);
 
-    function evaluate(entry, i, match) {
+    // Satu blok Excel (per JABATAN) → ekspansi ke semua unit yang punya jabatan cocok.
+    const expanded = [];
+    entries.forEach((entry, i) => {
+      const fileJab = normSpace(entry.jabatan);
+      const baseMeta = {
+        sourceKey: entry.key ?? i,
+        sheet: normSpace(entry.sheet),
+        rows: normSpace(entry.rows),
+        fileJabatan: fileJab,
+        nama: normSpace(entry.nama),
+        npp: normSpace(entry.npp),
+      };
+      if (!fileJab) {
+        expanded.push({
+          entry,
+          match: { pegawai: null, via: '', reason: 'Jabatan kosong di file — import memakai kolom JABATAN' },
+          ...baseMeta,
+        });
+        return;
+      }
+      // Abaikan unit dari file — sebar ke unit yang cocok jabatan + filter tipe/unit kerja.
+      const allPairs = findPairsByJabatan(pegawaiRows, fileJab);
+      const pairs = filterPairsByUnitTypes(allPairs, unitTypes, unitNames);
+      if (!pairs.length) {
+        const reason = unitNames.length
+          ? `Tidak ada pegawai aktif dengan jabatan "${fileJab}" pada ${unitNames.length} unit kantor terpilih`
+          : allPairs.length
+          ? `Tidak ada pegawai aktif dengan jabatan "${fileJab}" pada tipe unit terpilih (${unitTypes.join(', ') || 'semua'})`
+          : `Tidak ada pegawai aktif dengan jabatan "${fileJab}" di unit kantor manapun`;
+        expanded.push({
+          entry,
+          match: { pegawai: null, via: 'jabatan', reason },
+          ...baseMeta,
+        });
+        return;
+      }
+      pairs.forEach((p) => {
+        expanded.push({
+          entry: { ...entry, jabatan: p.jabatan, unit_name: p.unit_name },
+          match: { pegawai: p, via: 'jabatan' },
+          ...baseMeta,
+        });
+      });
+    });
+
+    const results = expanded.map((item, i) => evaluate(item.entry, i, item.match, item));
+
+    function evaluate(entry, i, match, meta = {}) {
       const kpis = (Array.isArray(entry.kpis) ? entry.kpis : [])
         .map((k, idx) => sanitizeKpi(k, idx, maxMonthIdx))
         .filter(Boolean);
       const droppedMonths = [...new Set(kpis.flatMap((k) => k.futureDropped))];
       const zeroMonths = trimTrailingZeroMonths(kpis);
       const base = {
-        key: entry.key ?? i,
-        sheet: normSpace(entry.sheet),
-        rows: normSpace(entry.rows),
-        nama: normSpace(entry.nama),
-        npp: normSpace(entry.npp),
-        jabatan: normSpace(entry.jabatan),
+        key: meta.sourceKey ?? entry.key ?? i,
+        sheet: meta.sheet || normSpace(entry.sheet),
+        rows: meta.rows || normSpace(entry.rows),
+        nama: meta.nama || normSpace(entry.nama),
+        npp: meta.npp || normSpace(entry.npp),
+        jabatan: meta.fileJabatan || normSpace(entry.jabatan),
         kpiCount: kpis.length,
         weightTotal: Math.round(kpis.reduce((s, k) => s + k.weight, 0) * 100) / 100,
         warnings: [],
@@ -1119,26 +1438,21 @@ router.post('/import-individu', authenticateToken, authorizeRole('superadmin', '
       if (!pegawai.jabatan || !pegawai.unit_name) {
         return { ...base, pegawai, status: 'invalid', message: 'Data pegawai belum punya unit/jabatan' };
       }
-      if (seenPegawai.has(p.id)) {
-        return { ...base, pegawai, status: 'duplicate', message: `Pegawai sama dengan sheet "${seenPegawai.get(p.id)}"` };
-      }
+      // Import berbasis jabatan: satu scorecard per unit + jabatan.
       const pairKey = `${pegawai.unit_name.toLowerCase()}|${pegawai.jabatan.toLowerCase()}`;
       if (seenPair.has(pairKey)) {
         return {
           ...base,
           pegawai,
-          status: 'conflict',
-          message: `Unit & jabatan sama dengan ${seenPair.get(pairKey)}; KPI individu disimpan per unit+jabatan`,
+          status: 'skipped',
+          matchedBy: 'jabatan',
+          message: `Jabatan "${pegawai.jabatan}" di unit "${pegawai.unit_name}" sudah terisi dari blok yang sama`,
         };
       }
-      seenPegawai.set(p.id, base.sheet || base.nama);
-      seenPair.set(pairKey, p.name);
+      seenPair.set(pairKey, pegawai.unit_name);
 
-      if (match.via === 'npp' && base.nama && !namesSimilar(base.nama, p.name)) {
-        base.warnings.push(`Nama di file "${base.nama}" berbeda dengan data pegawai`);
-      }
       if (base.jabatan && normalizeJabatan(base.jabatan) !== normalizeJabatan(pegawai.jabatan)) {
-        base.warnings.push(`Jabatan di file "${base.jabatan}" berbeda; dipakai jabatan pegawai`);
+        base.warnings.push(`Jabatan file "${base.jabatan}" → dipakai "${pegawai.jabatan}" di ${pegawai.unit_name}`);
       }
       if (Math.abs(base.weightTotal - 100) > 0.5) {
         base.warnings.push(`Total bobot ${base.weightTotal}`);
@@ -1149,7 +1463,7 @@ router.post('/import-individu', authenticateToken, authorizeRole('superadmin', '
       if (zeroMonths.length) {
         base.warnings.push(`Realisasi ${zeroMonths.join(', ')} bernilai 0 untuk semua KPI, dianggap belum diisi`);
       }
-      return { ...base, pegawai, matchedBy: match.via, status: 'ready' };
+      return { ...base, pegawai, matchedBy: 'jabatan', status: 'ready' };
     }
 
     const ready = results.filter((r) => r.status === 'ready');
@@ -1196,12 +1510,11 @@ router.post('/import-individu', authenticateToken, authorizeRole('superadmin', '
           r.masterReused += 1;
           if (!m.isNew) reusedCodes.set(m.code, m);
         }
-        // Polarisasi & satuan dari file Excel diutamakan (jangan ditimpa master lama
-        // yang masih "maximize"/"minimize" generik — itu yang membuat skor A/B/C salah).
+        // Polaritas scorecard selalu dari Master KPI (jangan ditimpa Excel).
+        // Satuan: Excel boleh mengisi label, fallback ke master.
         const unit = k.unit || m.unit || 'percentage';
-        const polarity = k.polarity || m.polarity || 'maximize_a';
-        if (polarity && polarity !== m.polarity) m.polarity = polarity;
-        if (unit && unit !== m.unit) m.unit = unit;
+        const polarity = m.polarity || k.polarity || 'maximize_a';
+        if (unit && unit !== m.unit && !m.unit) m.unit = unit;
         return { ...k, name: m.name, unit, polarity, kpi_code: m.code };
       });
       const converted = [];
@@ -1235,16 +1548,17 @@ router.post('/import-individu', authenticateToken, authorizeRole('superadmin', '
             objective: `Konsolidasi ${m.name}`,
           });
         }
-        // Update polaritas/satuan master yang dipakai ulang agar selaras file Excel.
+        // Jangan update polaritas Master dari Excel — Master adalah sumber kebenaran.
+        // Satuan master hanya dilengkapi jika masih kosong.
         for (const m of reusedCodes.values()) {
-          if (!m.code) continue;
+          if (!m.code || !m.unit) continue;
           await conn.query(
-            'UPDATE master_kpis SET polarity = COALESCE(?, polarity), unit = COALESCE(?, unit) WHERE code = ?',
-            [m.polarity || null, m.unit || null, m.code]
+            "UPDATE master_kpis SET unit = COALESCE(unit, ?) WHERE code = ?",
+            [m.unit, m.code]
           ).catch(() => null);
           await conn.query(
-            "UPDATE kpis SET polarity = COALESCE(?, polarity), unit = COALESCE(?, unit) WHERE id = ? AND COALESCE(unit_type,'') = 'master'",
-            [m.polarity || null, m.unit || null, m.code]
+            "UPDATE kpis SET unit = COALESCE(unit, ?) WHERE id = ? AND COALESCE(unit_type,'') = 'master'",
+            [m.unit, m.code]
           ).catch(() => null);
         }
         for (const r of ready) {
@@ -1298,6 +1612,7 @@ router.post('/import-individu', authenticateToken, authorizeRole('superadmin', '
       saved: count('saved'),
       unmatched: count('unmatched'),
       conflict: count('conflict') + count('duplicate'),
+      skipped: count('skipped'),
       invalid: count('invalid'),
       kpis: dryRun ? ready.reduce((s, r) => s + r.kpiCount, 0) : inserted,
       masterNew: masters.created.length,
@@ -1527,11 +1842,15 @@ router.put('/:id/realisasi', authenticateToken, auditMiddleware('UPDATE_KPI_REAL
       }
     }
 
-    // Kunci edit mengikuti Periode & Kalender (bulan tutup buku) + batasan mutasi.
-    // Bulan yang belum ditutup tetap bisa direvisi meski sudah diajukan/disetujui.
+    // Kunci edit mengikuti Periode & Kalender (scope terpisah unit vs individu) + batasan mutasi.
+    // bulanTutup → KPI Unit; bulanTutupIndividu → KPI Individu (default terbuka).
     // Superadmin: bypass semua kunci (boleh koreksi unit/individu kapan saja).
     // Admin: hanya ikut tutup buku (bukan rentang mutasi).
-    const closedMonths = await getClosedMonths(db);
+    const lockScope = isIndividuKpiRow(existing) ? 'individu' : 'unit';
+    const closedMonths = await getClosedMonths(db, lockScope);
+    const closedUnitMonths = lockScope === 'individu'
+      ? await getClosedMonths(db, 'unit')
+      : closedMonths;
     const closedSet = new Set(closedMonths || []);
     const isSuperadmin = req.user.role === 'superadmin';
     let allowedMonths = null;
@@ -1611,13 +1930,19 @@ router.put('/:id/realisasi', authenticateToken, auditMiddleware('UPDATE_KPI_REAL
 
     try { await reaggregateIfChildOrMaster(db, id); } catch (e) { console.warn('master reaggregate after realisasi:', e.message); }
 
-    // KPI Unit mengikuti Individu pemimpin (salin R/T/actual)
+    // KPI Unit mengikuti Individu pemimpin (salin R/T/actual).
+    // Bulan yang dikunci di KPI Unit tidak ditimpa dari Individu.
     try {
-      const mirrored = await mirrorIndividuPemimpinToUnit(db, existing, {
-        monthly_data: mergedMonthly,
-        monthly_target: mergedTarget,
-        actual,
-      });
+      const mirrored = await mirrorIndividuPemimpinToUnit(
+        db,
+        existing,
+        {
+          monthly_data: mergedMonthly,
+          monthly_target: mergedTarget,
+          actual,
+        },
+        { closedUnitMonths }
+      );
       if (mirrored) console.log(`✓ Mirrored Individu→Unit: ${mirrored} row(s) for ${existing.name}`);
     } catch (e) {
       console.warn('mirror individu→unit after realisasi:', e.message);
@@ -1832,6 +2157,22 @@ async function updateCatalogGroup(req, existing, kpi) {
     }
   }
 
+  // Polarity dipakai oleh GET /kpis dari master_kpis (applyMasterPolarityToRows menimpa
+  // polarity instance). Tanpa update master di sini, perubahan polaritas via katalog
+  // akan selalu "balik" ke nilai lama setelah reload — terlihat seperti gagal simpan.
+  if (changes.polarity) {
+    try {
+      const codes = [...new Set(rows.map((r) => r.kpi_code || r.parent_kpi_id).filter(Boolean))];
+      for (const c of codes) {
+        if (!c) continue;
+        await db.query('UPDATE master_kpis SET polarity = ? WHERE code = ?', [changes.polarity, c]).catch(() => null);
+        await db.query("UPDATE kpis SET polarity = ? WHERE id = ? AND COALESCE(unit_type,'') = 'master'", [changes.polarity, c]).catch(() => null);
+      }
+    } catch (e) {
+      console.warn('master sync after catalog polarity update:', e.message);
+    }
+  }
+
   const statusChanged = await applyMasterStatus();
   if (statusChanged && !fields.includes('status')) fields.push('status');
   return { updated: ids.length, total: rows.length, fields, masterStatus: statusChanged ? masterStatus : null };
@@ -1939,6 +2280,9 @@ router.put('/:id', authenticateToken, authorizeRole('superadmin', 'admin', 'user
     });
     // Hormati label satuan dari form; master hanya fallback jika kosong.
     kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, masterCode)) || 'percentage';
+    // Polaritas scorecard mengikuti Master KPI
+    const masterMetaUpdate = masterCode ? await getMasterMeta(db, masterCode) : null;
+    if (masterMetaUpdate?.polarity) kpi.polarity = masterMetaUpdate.polarity;
 
     await ensureKpiFormColumns(db);
     await db.query(
@@ -1965,21 +2309,27 @@ router.put('/:id', authenticateToken, authorizeRole('superadmin', 'admin', 'user
     }
 
     try {
-      await mirrorIndividuPemimpinToUnit(db, {
-        ...existingForUpdate,
-        ...kpi,
-        unit_type: kpi.unit_type || existingForUpdate.unit_type || 'pegawai',
-      }, {
-        monthly_data: kpi.monthly_data,
-        monthly_target: kpi.monthly_target,
-        actual: kpi.actual,
-        weight: kpi.weight,
-        polarity: kpi.polarity,
-        unit: kpi.unit,
-        target: kpi.target,
-        perspective: kpi.perspective,
-        manual_indeks: kpi.manual_indeks,
-      });
+      const closedUnitMonths = await getClosedMonths(db, 'unit');
+      await mirrorIndividuPemimpinToUnit(
+        db,
+        {
+          ...existingForUpdate,
+          ...kpi,
+          unit_type: kpi.unit_type || existingForUpdate.unit_type || 'pegawai',
+        },
+        {
+          monthly_data: kpi.monthly_data,
+          monthly_target: kpi.monthly_target,
+          actual: kpi.actual,
+          weight: kpi.weight,
+          polarity: kpi.polarity,
+          unit: kpi.unit,
+          target: kpi.target,
+          perspective: kpi.perspective,
+          manual_indeks: kpi.manual_indeks,
+        },
+        { closedUnitMonths }
+      );
     } catch (e) {
       console.warn('mirror individu→unit after update:', e.message);
     }

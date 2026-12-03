@@ -17,7 +17,7 @@ function norm(s) {
 function classifyUnit(unitName, jabatan = '') {
   const u = norm(unitName);
   const j = norm(jabatan);
-  if (u.includes('koordinator') || u.includes('kordinator')) return 'kck';
+  if (u.includes('koordinator') || u.includes('kordinator')) return 'kc'; // KCK digabung ke KC
   if (u.includes('cabang pembantu') || u.includes('capem')) return 'kcp';
   if (u.startsWith('cabang ') || u.includes('kantor cabang')) return 'kc';
   if (
@@ -29,7 +29,7 @@ function classifyUnit(unitName, jabatan = '') {
   ) {
     return 'unit';
   }
-  if (j.includes('cabang koordinator') || j.includes('cabang kordinator')) return 'kck';
+  if (j.includes('cabang koordinator') || j.includes('cabang kordinator')) return 'kc'; // KCK digabung ke KC
   if (j.includes('cabang pembantu')) return 'kcp';
   if (j.includes('cabang') && !j.includes('pembantu') && !j.includes('koordinator')) return 'kc';
   if (j.includes('unit') || j.includes('divisi') || j.includes('departemen')) return 'unit';
@@ -42,15 +42,12 @@ function matchesPemimpinLevel(jabatan, level) {
   const jl = j.toLowerCase();
   if (jl.startsWith('wakil ')) return false;
 
-  if (level === 'kck') {
-    return /^Pemimpin Cabang Ko+ordinator/i.test(j) || /^Pemimpin Cabang Kordinator/i.test(j);
-  }
   if (level === 'kcp') {
     return /^Pemimpin Cabang Pembantu/i.test(j);
   }
   if (level === 'kc') {
     if (/seksi|kas mobil|payment point|laka area/i.test(j)) return false;
-    return /^Pemimpin Cabang (?!Pembantu|Koordinator|Kordinator)/i.test(j);
+    return /^Pemimpin Cabang (?!Pembantu)/i.test(j); // KCK digabung ke KC: Koordinator ikut KC
   }
   if (level === 'unit') {
     return (
@@ -67,7 +64,6 @@ function matchesPemimpinLevel(jabatan, level) {
 function levelLabel(level) {
   return (
     {
-      kck: 'Pemimpin Cabang Koordinator',
       kc: 'Pemimpin Cabang',
       kcp: 'Pemimpin Cabang Pembantu',
       unit: 'Pemimpin Unit',

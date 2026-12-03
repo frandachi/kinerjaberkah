@@ -14,7 +14,7 @@ const f = [
 
 const kbBatasPreset = { A: [60, 100, 105, 110], B: [80, 100, 110, 120], C: [60, 100, 120, 140] };
 const kbMinA = [60, 100, 110, 120];
-const kbMinB = [40, 60, 80, 100];
+const kbMinB = [40, 60, 80, 120];
 const kbMinC = [0.25, 1, 2, 3];
 function kbRowBatas(row, skala) {
   const fromList = Array.isArray(row && row.batas) ? row.batas.map(Number) : [row && row.batas2, row && row.batas3, row && row.batas4, row && row.batas5].map(Number);
@@ -112,8 +112,20 @@ function kbIsMaximizeA(polarity) {
   if (meta && (meta.skala === 'B' || meta.skala === 'C')) return false;
   return true;
 }
+/** Samakan skala % bila R/T tercampur rasio (0,95) vs persen (95). Hanya jika rasio ekstrem. */
+function kbNormMaxPctPair(actual, target) {
+  let a = parseFloat(actual);
+  let t = parseFloat(target);
+  if (!Number.isFinite(a) || !Number.isFinite(t) || t === 0) return { a, t };
+  const ratio = a / t;
+  if (!(ratio > 3 || ratio < 0.05)) return { a, t };
+  if (a > 0 && a <= 1.5 && Math.abs(t) >= 10) return { a: a * 100, t };
+  if (Math.abs(t) > 0 && Math.abs(t) <= 1.5 && Math.abs(a) >= 10) return { a, t: t * 100 };
+  return { a, t };
+}
 /** IF(T=0, IF(R>0,200, IF(R=0,100,0)), MAX(0,1+(R−T)/ABS(T))*100) */
-function kbMaxAPencapaian(a, t) {
+function kbMaxAPencapaian(a0, t0) {
+  const { a, t } = kbNormMaxPctPair(a0, t0);
   if (t === 0) {
     if (a > 0) return 200;
     if (a === 0) return 100;
@@ -166,7 +178,9 @@ function b(t, i, l = 'maximize', s = {}) {
 
   // Maximize B / C / flag off
   if (e === 0) return 0;
-  return (a / e) * 100;
+  const norm = kbNormMaxPctPair(a, e);
+  if (!Number.isFinite(norm.a) || !Number.isFinite(norm.t) || norm.t === 0) return 0;
+  return (norm.a / norm.t) * 100;
 }
 
 export { f as P, b as c, c as n, kbSkala as s, kbIndeks as i };

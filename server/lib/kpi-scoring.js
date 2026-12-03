@@ -131,13 +131,24 @@ function computePencapaianPercent(actual, target, polarity = 'maximize') {
   return computePencapaianByPolarity(actual, target, polarity);
 }
 
+/** Parse target numerik; dukung label seperti "Indeks 3". */
+function parseTargetNumber(value) {
+  if (value === undefined || value === null || value === '') return NaN;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+  const s = String(value).trim().replace(',', '.');
+  const direct = parseFloat(s);
+  if (!Number.isNaN(direct)) return direct;
+  const m = s.match(/-?\d+(?:\.\d+)?/);
+  return m ? parseFloat(m[0]) : NaN;
+}
+
 function monthTargetValue(monthlyTarget, month, annualTarget) {
   const raw = monthlyTarget?.[month];
   if (raw !== undefined && raw !== null && raw !== '') {
-    const val = parseFloat(raw);
+    const val = parseTargetNumber(raw);
     if (!Number.isNaN(val)) return val;
   }
-  const annual = parseFloat(annualTarget);
+  const annual = parseTargetNumber(annualTarget);
   if (!Number.isNaN(annual)) return annual;
   const fallback = computeAnnualTargetFromMonthly('percentage', monthlyTarget);
   return Number.isNaN(fallback) ? 0 : fallback;
@@ -351,6 +362,15 @@ function stabilizeIndeks(actual, target, polarity) {
   return 1;
 }
 
+/** Nama KPI tindak lanjut / penyelesaian temuan audit → Maximize B (lock Master IBP-10/25). */
+function isTemuanTindakLanjutMaximizeB(name) {
+  const s = String(name || '');
+  return (
+    (/penyelesa+iaan?\s+temuan\s+audit/i.test(s) && /komitmen/i.test(s)) ||
+    (/temuan/i.test(s) && /audit/i.test(s) && /komitmen/i.test(s))
+  );
+}
+
 function polarityForScore(kpi) {
   const raw = String(kpi && kpi.polarity || '').trim().toLowerCase();
   const name = String(kpi && kpi.name || '');
@@ -361,43 +381,51 @@ function polarityForScore(kpi) {
   if (code === 'KPI-CUS-42' || code === 'KPI-CUS-04' || /pembiayaan\s*syariah/i.test(name) && /dblm/i.test(name)) {
     return 'maximize_a';
   }
+  // Tindak lanjut / penyelesaian temuan audit = Maximize B (abaikan polarity instance yang salah, mis. minimize_a)
   if (
     code === 'KPI-IBP-10' ||
     code === 'KPI-IBP-25' ||
-    (/penyelesa+iaan?\s+temuan\s+audit/i.test(name) && /komitmen/i.test(name)) ||
-    (/temuan/i.test(name) && /audit/i.test(name) && /komitmen/i.test(name))
+    isTemuanTindakLanjutMaximizeB(name)
   ) {
     return 'maximize_b';
   }
-  // NPL/NPF Gross selalu Minimize C (selisih absolut), jangan ikut minimize_a
+  // Kode polaritas eksplisit (sudah sinkron Master) dihormati, kecuali lock Master di bawah.
+  const hasExplicit =
+    /^(maximize_[abc]|minimize_[abcd]|faster|range|stabilize)$/.test(raw);
+  // Lock polarisasi yang selaras Master KPI (abaikan instance yang salah)
+  if (code === 'KPI-CUS-42' || code === 'KPI-CUS-04' || /pembiayaan\s*syariah/i.test(name) && /dblm/i.test(name)) {
+    return 'maximize_a';
+  }
+  if (
+    code === 'KPI-IBP-10' ||
+    code === 'KPI-IBP-25' ||
+    isTemuanTindakLanjutMaximizeB(name)
+  ) {
+    return 'maximize_b';
+  }
+  // NPL/NPF Gross selalu Minimize C (selisih absolut)
   if (/\bnpl\b|\bnpf\b/i.test(name) && /gross/i.test(name)) return 'minimize_c';
-  // KPI Denda / Kerugian Regulator (target 0) — Minimize D (Aktual − Target).
+  // Culture / Integrity Index = Maximize C (Master LNG-01/02)
+  if (/culture|integrity/i.test(name)) return 'maximize_c';
+  if (hasExplicit) return raw;
+  // Efisiensi biaya ATK/BBM/dll — inferensi Minimize A hanya untuk polaritas generik/kosong.
+  // Jangan override polaritas eksplisit (mis. KPI-IBP-04 "Tindak lanjut Rekomendasi Efisiensi Biaya Operasional" = Maximize B).
+  if (/efisiensi\s*biaya/i.test(name) || (/biaya\s*atk/i.test(name) && /listrik|bbm/i.test(name))) {
+    if (raw === '' || raw === 'maximize' || raw === 'minimize') return 'minimize_a';
+  }
+  // Inferensi hanya untuk polaritas generik/kosong (data lama)
+  if (raw === 'minimize_d') return 'minimize_d';
   const targetNum = parseFloat(String((kpi && kpi.target) ?? '').replace(',', '.'));
   const isRegulatorSanction =
     /denda|kerugian/i.test(name) &&
     /regulator|ojk|\bbi\b|dps|fraud|kepatuhan|pelanggaran|operasional|syariah|laporan/i.test(name);
   if (isRegulatorSanction && targetNum === 0) return 'minimize_d';
-  if ((raw === '' || raw === 'maximize') && /temuan/i.test(name)) return 'maximize_b';
+  if ((raw === '' || raw === 'maximize') && /temuan/i.test(name) && !/penurunan\s*jumlah|jumlah\s*temuan\s+(dan|terkait)/i.test(name)) {
+    return 'maximize_b';
+  }
   if ((raw === '' || raw === 'minimize') && /\bnpl\b|\bnpf\b/i.test(name)) return 'minimize_c';
   if ((raw === '' || raw === 'minimize') && /cost\s*of\s*fund/i.test(name)) return 'minimize_a';
-  // Efisiensi biaya ATK/BBM/dll — Minimize A (Excel Parameter)
-  if (/efisiensi\s*biaya/i.test(name) || (/biaya\s*atk/i.test(name) && /listrik|bbm/i.test(name))) {
-    return 'minimize_a';
-  }
-  if ((raw === '' || raw === 'maximize') && /culture|integrity/i.test(name)) return 'maximize_c';
-  if ((raw === '' || raw === 'maximize') && /kol\.?\s*1|col\.?\s*1/i.test(name)) return 'maximize_a';
-  return kpi && kpi.polarity;
-}
-
-function stabilizeIndeksFromDiff(diff, sampleMag, polarity) {
-  const x = parseFloat(diff);
-  let { mid, high } = stabilizeCuts(polarity);
-  if (!Number.isFinite(x)) return 0;
-  if (x < -1e-9) return 5;
-  if (Math.abs(x) <= 1e-9) return 4;
-  if (x <= mid) return 3;
-  if (x <= high) return 2;
-  return 1;
+  return raw || 'maximize_a';
 }
 
 /**

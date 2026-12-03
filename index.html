@@ -36,97 +36,108 @@
       })();
     </script>
 
-    <!-- Dual Scorecard Tabs Injector -->
+    <!-- Dual Scorecard Tabs Injector (KPI individu / detail only) -->
     <script>
       (function() {
         let lastPeriodTab = 'lama';
         let injectedTabs = null;
 
+        function currentPath() {
+          try {
+            return (window.location.pathname || '').replace(/\/+$/, '') || '/';
+          } catch (e) {
+            return '/';
+          }
+        }
+
+        function isScorecardRoute() {
+          var p = currentPath();
+          // Hanya halaman scorecard individu / detail OKR — jangan Notifikasi, dll.
+          return /\/(kpi-individu|okr-detail|okr-jabatan)(\/|$)/.test(p)
+            || /\/kinerjaberkah\/(kpi-individu|okr-detail|okr-jabatan)(\/|$)/.test(p);
+        }
+
+        function removeTabs() {
+          var el = document.getElementById('dual-scorecard-tabs');
+          if (el) el.remove();
+          injectedTabs = null;
+        }
+
+        function findMutationAlert() {
+          if (!isScorecardRoute()) return null;
+          var alerts = document.querySelectorAll('[class*="border-blue-200"][class*="bg-blue-50"]');
+          for (var i = 0; i < alerts.length; i++) {
+            var el = alerts[i];
+            // Skip notifikasi cards / elemen tanpa konteks mutasi
+            var text = (el.textContent || '').toLowerCase();
+            var hasMutasi = text.indexOf('mutasi') !== -1;
+            var hasPeriodTable = el.querySelectorAll('tbody tr').length >= 2;
+            if (hasMutasi || hasPeriodTable) return el;
+          }
+          return null;
+        }
+
         function injectTabsUI() {
-          // Find mutation alert box
-          const alerts = document.querySelectorAll('[class*="border-blue-200"][class*="bg-blue-50"]');
-          if (alerts.length === 0) {
-            injectedTabs = null;
+          if (!isScorecardRoute()) {
+            removeTabs();
             return;
           }
 
-          const mutationAlert = alerts[0];
-          
-          // Check if tabs already exist
+          var mutationAlert = findMutationAlert();
+          if (!mutationAlert) {
+            removeTabs();
+            return;
+          }
+
           if (document.getElementById('dual-scorecard-tabs')) {
             return;
           }
 
-          // Extract period labels from mutation alert
-          const tableRows = mutationAlert.querySelectorAll('tbody tr');
-          let oldLabel = 'Periode Lama', newLabel = 'Periode Baru';
-          let oldUnit = '', newUnit = '';
-          
-          tableRows.forEach(row => {
-            const cells = row.querySelectorAll('td');
+          var tableRows = mutationAlert.querySelectorAll('tbody tr');
+          var oldLabel = 'Periode Lama', newLabel = 'Periode Baru';
+          var oldUnit = '', newUnit = '';
+
+          tableRows.forEach(function(row) {
+            var cells = row.querySelectorAll('td');
             if (cells.length >= 2) {
-              const periodText = cells[1].textContent;
-              if (periodText.includes('Jan') || periodText.includes('Feb')) {
-                const parts = periodText.split('·');
-                oldLabel = parts[0]?.trim() || oldLabel;
-                oldUnit = parts[1]?.trim() || '';
-              } else if (periodText.includes('Sep') || periodText.includes('Okt')) {
-                const parts = periodText.split('·');
-                newLabel = parts[0]?.trim() || newLabel;
-                newUnit = parts[1]?.trim() || '';
+              var periodText = cells[1].textContent || '';
+              if (periodText.indexOf('Jan') !== -1 || periodText.indexOf('Feb') !== -1 || periodText.toLowerCase().indexOf('sebelum') !== -1) {
+                var parts = periodText.split('·');
+                oldLabel = (parts[0] && parts[0].trim()) || oldLabel;
+                oldUnit = (parts[1] && parts[1].trim()) || '';
+              } else if (periodText.indexOf('Sep') !== -1 || periodText.indexOf('Okt') !== -1 || periodText.toLowerCase().indexOf('sesudah') !== -1) {
+                var parts2 = periodText.split('·');
+                newLabel = (parts2[0] && parts2[0].trim()) || newLabel;
+                newUnit = (parts2[1] && parts2[1].trim()) || '';
               }
             }
           });
 
-          // Create tabs HTML
-          const tabsContainer = document.createElement('div');
+          var tabsContainer = document.createElement('div');
           tabsContainer.id = 'dual-scorecard-tabs';
           tabsContainer.className = 'flex items-center justify-center gap-3 py-4 bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg border border-slate-200';
-          tabsContainer.innerHTML = `
-            <span class="text-sm font-semibold text-slate-700">📊 Tampilkan scorecard:</span>
-            <div class="inline-flex rounded-lg border-2 border-slate-300 bg-white p-1 shadow-sm" role="tablist">
-              <button 
-                id="tab-lama" 
-                type="button" 
-                role="tab" 
-                aria-selected="true"
-                class="px-5 py-2 text-sm font-semibold rounded-md transition-all bg-blue-600 text-white shadow-md"
-                title="${oldUnit}"
-              >
-                ${oldLabel}
-              </button>
-              <button 
-                id="tab-baru" 
-                type="button" 
-                role="tab" 
-                aria-selected="false"
-                class="px-5 py-2 text-sm font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-                title="${newUnit}"
-              >
-                ${newLabel}
-              </button>
-            </div>
-            <span class="text-xs text-slate-500 font-medium" id="period-unit-hint">${oldUnit || '—'}</span>
-          `;
+          tabsContainer.innerHTML =
+            '<span class="text-sm font-semibold text-slate-700">📊 Tampilkan scorecard:</span>' +
+            '<div class="inline-flex rounded-lg border-2 border-slate-300 bg-white p-1 shadow-sm" role="tablist">' +
+              '<button id="tab-lama" type="button" role="tab" aria-selected="true" class="px-5 py-2 text-sm font-semibold rounded-md transition-all bg-blue-600 text-white shadow-md" title="' + oldUnit + '">' + oldLabel + '</button>' +
+              '<button id="tab-baru" type="button" role="tab" aria-selected="false" class="px-5 py-2 text-sm font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-50" title="' + newUnit + '">' + newLabel + '</button>' +
+            '</div>' +
+            '<span class="text-xs text-slate-500 font-medium" id="period-unit-hint">' + (oldUnit || '—') + '</span>';
 
-          // Insert after mutation alert
+          if (!mutationAlert.parentNode) return;
           mutationAlert.parentNode.insertBefore(tabsContainer, mutationAlert.nextSibling);
           injectedTabs = tabsContainer;
 
-          // Attach click handlers
-          document.getElementById('tab-lama').addEventListener('click', () => switchPeriod('lama', oldLabel, oldUnit));
-          document.getElementById('tab-baru').addEventListener('click', () => switchPeriod('baru', newLabel, newUnit));
-          
-          console.log('✅ Dual scorecard tabs injected successfully');
+          document.getElementById('tab-lama').addEventListener('click', function() { switchPeriod('lama', oldLabel, oldUnit); });
+          document.getElementById('tab-baru').addEventListener('click', function() { switchPeriod('baru', newLabel, newUnit); });
         }
 
         function switchPeriod(period, label, unit) {
           lastPeriodTab = period;
-          
-          // Update tab styles
-          const tabLama = document.getElementById('tab-lama');
-          const tabBaru = document.getElementById('tab-baru');
-          const unitHint = document.getElementById('period-unit-hint');
+          var tabLama = document.getElementById('tab-lama');
+          var tabBaru = document.getElementById('tab-baru');
+          var unitHint = document.getElementById('period-unit-hint');
+          if (!tabLama || !tabBaru) return;
 
           if (period === 'lama') {
             tabLama.className = 'px-5 py-2 text-sm font-semibold rounded-md transition-all bg-blue-600 text-white shadow-md';
@@ -141,62 +152,36 @@
           }
 
           if (unitHint) unitHint.textContent = unit || '—';
-
-          // Try to trigger React state update via DOM manipulation
           triggerReactStateUpdate(period);
-          
-          console.log(`🔄 Switched to period: ${period} (${label})`);
         }
 
         function triggerReactStateUpdate(period) {
-          // Find React fiber node and trigger state update
-          const root = document.getElementById('root');
-          if (!root || !root.firstChild) return;
-
-          // Try to find React internal instance
-          const key = Object.keys(root.firstChild).find(k => k.startsWith('__react'));
-          if (!key) {
-            console.warn('Could not find React instance for state update');
-            // Fallback: reload page with hash
-            window.location.hash = `period=${period}`;
-            window.location.reload();
-            return;
-          }
-
-          // Store period selection in sessionStorage for React to pick up
           sessionStorage.setItem('kpi_period_tab', period);
-          
-          // Trigger a custom event that React might listen to
-          window.dispatchEvent(new CustomEvent('periodTabChange', { detail: { period } }));
-          
-          // Force re-render by simulating window resize
+          window.dispatchEvent(new CustomEvent('periodTabChange', { detail: { period: period } }));
           window.dispatchEvent(new Event('resize'));
         }
 
-        // Check and inject periodically
-        const checkInterval = setInterval(() => {
-          const hasAlert = document.querySelector('[class*="border-blue-200"][class*="bg-blue-50"]');
-          const hasTabs = document.getElementById('dual-scorecard-tabs');
-          
-          if (hasAlert && !hasTabs) {
-            injectTabsUI();
-          } else if (!hasAlert && hasTabs) {
-            // Mutation alert disappeared, remove tabs
-            hasTabs.remove();
-            injectedTabs = null;
+        setInterval(function() {
+          if (!isScorecardRoute()) {
+            removeTabs();
+            return;
           }
+          var hasAlert = !!findMutationAlert();
+          var hasTabs = document.getElementById('dual-scorecard-tabs');
+          if (hasAlert && !hasTabs) injectTabsUI();
+          else if (!hasAlert && hasTabs) removeTabs();
         }, 300);
 
-        // Also check on navigation
-        window.addEventListener('popstate', () => {
-          setTimeout(injectTabsUI, 100);
+        window.addEventListener('popstate', function() {
+          setTimeout(function() {
+            if (!isScorecardRoute()) removeTabs();
+            else injectTabsUI();
+          }, 100);
         });
-
-        console.log('🚀 Dual Scorecard Tabs script loaded');
       })();
     </script>
 
-    <script crossorigin src="/kinerjaberkah/assets/boot-20260918b.js?v=20261127i"></script>
+    <script crossorigin src="/kinerjaberkah/assets/boot-20260918b.js?v=20261202t"></script>
     <link rel="modulepreload" crossorigin href="/kinerjaberkah/assets/index-CdyJlLvAQ.js">
     <link rel="modulepreload" crossorigin href="/kinerjaberkah/assets/ui-Bxdhc9mB.js">
     <link rel="modulepreload" crossorigin href="/kinerjaberkah/assets/query-7fhvqgVT.js">

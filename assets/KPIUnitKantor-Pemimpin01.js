@@ -6,7 +6,7 @@ import{S as M,a as B,b as E,c as R,d as c}from"./select-BgJbFb_v.js";
 import{P as Pop,a as PopTrig,b as PopCont,C as Cmd,c as CmdInput,d as CmdList,e as CmdEmpty,f as CmdGroup,g as CmdItem}from"./popover-kM9QbBAg.js";
 import{b as z,e as C,T as Qe,a as Ye,c as A,d as Je}from"./table-CsTO6OPB.js";
 import{i as inferUT,g as listUK,r as normUnitKey}from"./unit-kantor-DMQ7qF6z.js";
-import{c as it,b as monthAch,y as kbY,kbMonthClosed}from"./kpi-scoring-Zero03.js";
+import{c as it,b as monthAch,y as kbY,kbMonthClosed,kbPolForScore}from"./kpi-scoring-Zero03.js";
 import{n as lt,g as ot0,U as UNIT_OPTS}from"./kpi-units-Bpgxx_sX.js";
 /** Tampilkan label satuan apa adanya (Peringkat, Analisa, …); jangan map ke % generik. */
 function ot(u){
@@ -47,7 +47,7 @@ function isPemimpinUK(j=""){
 
 function isUnitKantorKpi(k){
   const t=String(k.unit_type||"").toLowerCase()||inferUT(k.unit_name||"");
-  if(!(t==="kck"||t==="kc"||t==="kcp"||t==="kk"))return!1;
+  if(t==="kck")t="kc";if(!(t==="kc"||t==="kcp"||t==="kk"))return!1;
   if(k.pic==="from-individu-pemimpin"||k.pic==="from-nilai-kantor-cabang")return!0;
   return isPemimpinUK(k.jabatan);
 }
@@ -64,7 +64,7 @@ function orgKind(name=""){
 
 function kpiOrg(k){
   const ut=String(k.unit_type||"").toLowerCase();
-  if(["divisi","departemen","ukk","unit","project","kck","kc","kcp"].includes(ut))return ut;
+  if(ut==="kck")return"kc";if(["divisi","departemen","ukk","unit","project","kc","kcp"].includes(ut))return ut;
   return orgKind(k.unit_name);
 }
 
@@ -109,7 +109,7 @@ function unitSourceRank(k){
   if(k.pic==="from-nilai-kantor-cabang")return 0;
   if(k.pic==="from-individu-pemimpin")return 0;
   const ut=String(k.unit_type||"").toLowerCase();
-  if(ut==="kck"||ut==="kc"||ut==="kcp"||ut==="kk")return 1;
+  if(ut==="kck")ut="kc";if(ut==="kc"||ut==="kcp"||ut==="kk")return 1;
   if(ut==="divisi"||ut==="departemen"||ut==="ukk"||ut==="unit"||ut==="project")return 2;
   if(ut==="pegawai")return 3;
   return 9;
@@ -120,7 +120,7 @@ function isUnitScorecardKpi(k){
   const pic=String(k&&k.pic||"");
   if(pic==="from-nilai-kantor-cabang"||pic==="from-individu-pemimpin")return!0;
   const ut=String(k&&k.unit_type||"").toLowerCase();
-  return["kck","kc","kcp","kk","divisi","departemen","ukk","unit","project"].includes(ut);
+  if(ut==="kck")ut="kc";return["kc","kcp","kk","divisi","departemen","ukk","unit","project"].includes(ut);
 }
 
 /** Satu nama KPI per unit — utamakan baris dengan target/realisasi lebih lengkap.
@@ -133,7 +133,7 @@ function dedupeUnitKpis(list){
       .filter(k=>{
         const ut=String(k.unit_type||"").toLowerCase();
         const pic=String(k.pic||"");
-        return pic==="from-nilai-kantor-cabang"||pic==="from-individu-pemimpin"||["kc","kck","kcp","kk"].includes(ut);
+        return pic==="from-nilai-kantor-cabang"||pic==="from-individu-pemimpin"||["kc","kck","kcp","kk"].includes(ut)||ut==="kck";
       })
       .map(k=>normUnitKey(k.unit_name))
       .filter(Boolean)
@@ -267,13 +267,15 @@ function monthPctOrZero(kpi,month){
     const ann=parseFloat(String(kpi.target??"").replace(",","."));
     target=Number.isFinite(ann)?ann:0;
   }
-  const pct=monthAch(actual,target,kpi.polarity);
+  const pol=kbPolForScore(kpi)||kpi.polarity;
+  const pct=monthAch(actual,target,pol);
   return Number.isFinite(pct)?Math.round(pct*100)/100:null;
 }
 function monthSkorOf(kpi,pct){
   if(!Number.isFinite(pct))return null;
   const unit=lt(kpi.unit);
-  const indeks=kbY(pct,kpi.polarity,unit,kpi.perspective)||0;
+  const pol=kbPolForScore(kpi)||kpi.polarity;
+  const indeks=kbY(pct,pol,unit,kpi.perspective)||0;
   const bobot=parseFloat(kpi.weight)||0;
   // ROUND(bobot × indeks, 2) / 100 — bobot 0–100
   return Math.round(bobot*indeks*100)/100/100;
@@ -602,8 +604,9 @@ function UnitEditDialog({open,kpi,mode="meta",onClose,onSaved,toast:notify,api:a
     setSaving(!0);
     try{
       if(isMeta){
-        const w=parseFloat(String(bobot).replace(",","."));
-        if(!Number.isFinite(w))throw new Error("Bobot (%) harus angka");
+        const wRaw=String(bobot).trim();
+        const w=wRaw===""?0:parseFloat(wRaw.replace(",","."));
+        if(!Number.isFinite(w))throw new Error("Bobot (%) harus angka, mis. 5 atau 4,5");
         const tgRaw=String(targetTahun??"").trim();
         let tg="";
         if(tgRaw!==""){
@@ -1120,7 +1123,7 @@ function qt(){
         ?`Scorecard unit kantor dari KPI Individu Anda sebagai pemimpin — ${(a==null?void 0:a.unit_name)||""}`
         :"Scorecard KPI Unit dari KPI Individu pemimpin — Divisi, Departemen, UKK, Unit, Project, dan Cabang",
       actions:!isUser||(shown&&O.length>0)?e.jsxs("div",{className:"flex flex-wrap gap-2",children:[
-        !isUser?e.jsx(T,{variant:"outline",size:"sm",className:"h-9",disabled:syncing,onClick:onSync,children:syncing?"Menyinkronkan...":"Sinkronisasi KPI Unit"}):null,
+        
         shown&&O.length>0?e.jsxs(T,{variant:"outline",size:"sm",className:"h-9",disabled:exporting,onClick:onExport,children:[
           e.jsx(Dl,{className:"w-3.5 h-3.5 mr-1.5"}),exporting?"Menyiapkan...":"Export Excel"
         ]}):null,

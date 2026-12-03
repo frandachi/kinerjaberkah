@@ -48,7 +48,7 @@ function classifyOrgLevel(unitType) {
   if (t === 'corporate') return 'corporate';
   if (t === 'divisi') return 'divisi';
   if (t === 'kcp' || t.includes('pembantu')) return 'cabang_pembantu';
-  if (t === 'kck' || t === 'kc' || t.includes('koordinator') || t.includes('cabang')) return 'cabang';
+  if (t === 'kc' || t.includes('koordinator') || t.includes('cabang')) return 'cabang'; // kck digabung ke kc
   return null;
 }
 
