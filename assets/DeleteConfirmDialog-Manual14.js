@@ -73,7 +73,7 @@ function zdUnit(name,tipe){
 function loadCustomUnits(){
   try{const d=JSON.parse(localStorage.getItem("kb_custom_units")||"[]");return Array.isArray(d)?d:[]}catch{return[]}
 }
-const KPI_INDIVIDU_HQ=["Direktur Utama","Direktur Bisnis dan Syariah","Direktur Keuangan","Direktur Teknologi dan Operasional","Direktur Kepatuhan","Departemen Hukum","Departemen Marketing Communication","Departemen Perlindungan Konsumen","UKK Commercial Business Center","UKK Internal Control Over Financial Report","Unit Keamanan dan Ketahan Siber","Unit Pengendalian Gratifikasi","Unit Usaha Syariah"];
+const KPI_INDIVIDU_HQ=["Direktur Utama","Direktur Bisnis dan Syariah","Direktur Keuangan","Direktur Teknologi dan Operasional","Direktur Kepatuhan","Departemen Hukum","Departemen Marketing Communication","Departemen Perlindungan Konsumen","UKK Commercial Business Center","UKK Internal Control Over Financial Report","Unit Keamanan dan Ketahan Siber","Unit Pengendalian Gratifikasi","Unit Usaha Syariah","Project Team Corporate Culture & Service"];
 function unitDedupKey(s){
   return String(s||"").replace(/^\[[^\]]+\]\s*/,"").trim().toLowerCase()
     .replace(/\s*&\s*/g," and ")
