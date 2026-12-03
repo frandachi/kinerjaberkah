@@ -604,8 +604,9 @@ function UnitEditDialog({open,kpi,mode="meta",onClose,onSaved,toast:notify,api:a
     setSaving(!0);
     try{
       if(isMeta){
-        const w=parseFloat(String(bobot).replace(",","."));
-        if(!Number.isFinite(w))throw new Error("Bobot (%) harus angka");
+        const wRaw=String(bobot).trim();
+        const w=wRaw===""?0:parseFloat(wRaw.replace(",","."));
+        if(!Number.isFinite(w))throw new Error("Bobot (%) harus angka, mis. 5 atau 4,5");
         const tgRaw=String(targetTahun??"").trim();
         let tg="";
         if(tgRaw!==""){

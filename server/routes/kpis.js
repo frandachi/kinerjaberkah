@@ -164,6 +164,16 @@ function normalizeKpiWritePayload(kpi) {
   // Indeks manual Average Index Excel: fraksi 1–5 (mis. 1.4, 4.6). 0/kosong = hitung otomatis.
   const manual = parseFloat(indeks);
   out.manual_indeks = Number.isFinite(manual) && manual > 0 && manual <= 5.5 ? manual : null;
+  // Normalisasi numerik target/weight/actual: string "3,5"→3.5, kosong/invalid→null.
+  // Tanpa ini, payload "" dari form bisa menyebabkan silent 0 atau query warning; null = target belum diset.
+  const toNumOrNull = (val) => {
+    if (val === '' || val === null || val === undefined) return null;
+    const n = typeof val === 'number' ? val : parseFloat(String(val).replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  };
+  out.target = toNumOrNull(out.target);
+  out.weight = toNumOrNull(out.weight);
+  out.actual = toNumOrNull(out.actual);
   return out;
 }
 
@@ -231,11 +241,28 @@ async function assertUniqueKpiName(dbConn, { name, unit_name, jabatan, excludeId
   }
 }
 
+function parseMonthlyJsonSafe(v, fallback = {}) {
+  // JSON korup/kosong jangan bikin route 500 — kembalikan fallback ({}).
+  if (v === null || v === undefined) return fallback;
+  if (typeof v === 'object') return v;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s) return fallback;
+    try {
+      const parsed = JSON.parse(s);
+      return parsed && typeof parsed === 'object' ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
 function parseKpiJsonFields(k) {
   return {
     ...k,
-    monthly_data: typeof k.monthly_data === 'string' ? JSON.parse(k.monthly_data) : (k.monthly_data || {}),
-    monthly_target: typeof k.monthly_target === 'string' ? JSON.parse(k.monthly_target) : (k.monthly_target || {}),
+    monthly_data: parseMonthlyJsonSafe(k.monthly_data, {}),
+    monthly_target: parseMonthlyJsonSafe(k.monthly_target, {}),
     monthly_data_locked: parseLockedMonths(k.monthly_data_locked),
     monthly_submitted: (() => {
       const raw = k.monthly_submitted;
@@ -1289,7 +1316,7 @@ router.post('/generate-templates', authenticateToken, authorizeRole('superadmin'
           `INSERT INTO kpis (id, name, perspective, unit, polarity, target, actual, weight, unit_name, jabatan, strategy_id, monthly_data, unit_type, status, description, formula, objective)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            id, kpi.name, kpi.perspective, kpi.unit, kpi.polarity || 'maximize', kpi.target || '', kpi.actual || 0, kpi.weight || 0,
+            id, kpi.name, kpi.perspective, kpi.unit, kpi.polarity || 'maximize', kpi.target ?? null, kpi.actual || 0, kpi.weight || 0,
             kpi.unit_name, kpi.jabatan, null, JSON.stringify(kpi.monthly_data || {}),
             kpi.unit_type || 'pegawai', kpi.status || 'Draft',
             kpi.description || null, kpi.formula || null, kpi.objective || null,
