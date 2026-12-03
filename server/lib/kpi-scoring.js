@@ -407,11 +407,12 @@ function polarityForScore(kpi) {
   if (/\bnpl\b|\bnpf\b/i.test(name) && /gross/i.test(name)) return 'minimize_c';
   // Culture / Integrity Index = Maximize C (Master LNG-01/02)
   if (/culture|integrity/i.test(name)) return 'maximize_c';
-  // Efisiensi biaya ATK/BBM/dll — Minimize A
-  if (/efisiensi\s*biaya/i.test(name) || (/biaya\s*atk/i.test(name) && /listrik|bbm/i.test(name))) {
-    return 'minimize_a';
-  }
   if (hasExplicit) return raw;
+  // Efisiensi biaya ATK/BBM/dll — inferensi Minimize A hanya untuk polaritas generik/kosong.
+  // Jangan override polaritas eksplisit (mis. KPI-IBP-04 "Tindak lanjut Rekomendasi Efisiensi Biaya Operasional" = Maximize B).
+  if (/efisiensi\s*biaya/i.test(name) || (/biaya\s*atk/i.test(name) && /listrik|bbm/i.test(name))) {
+    if (raw === '' || raw === 'maximize' || raw === 'minimize') return 'minimize_a';
+  }
   // Inferensi hanya untuk polaritas generik/kosong (data lama)
   if (raw === 'minimize_d') return 'minimize_d';
   const targetNum = parseFloat(String((kpi && kpi.target) ?? '').replace(',', '.'));
