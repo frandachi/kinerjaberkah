@@ -11,7 +11,7 @@ const DEFAULT_BATAS = {
   C: [60, 100, 120, 140],
 };
 const MINIMIZE_A_BATAS = [60, 100, 110, 120];
-const MINIMIZE_B_BATAS = [40, 60, 80, 100];
+const MINIMIZE_B_BATAS = [40, 60, 80, 120];
 const MINIMIZE_C_BATAS = [0.25, 1, 2, 3];
 /** Minimize D (Target 0): skor3 ≤ 10, skor2 ≤ 50 — Actual − Target. */
 const MINIMIZE_D_BATAS = [10, 50, 999, 999];

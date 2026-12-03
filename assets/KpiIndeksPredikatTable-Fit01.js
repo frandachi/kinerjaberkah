@@ -20,7 +20,7 @@ const FALLBACK_ROWS=[
   {nama:"Maximize B",skor:B,formula:"Aktual / Target × 100%",contoh:"Kinerja supporting, tindak lanjut temuan"},
   {nama:"Maximize C",skor:C,formula:"Aktual / Target × 100%",contoh:"Indeks kepuasan pelanggan. Target 3"},
   {nama:"Minimize A",skor:["< 60%","≥ 60% s.d. < 100%","≥ 100% s.d. < 110%","≥ 110% s.d. ≤ 120%","> 120%"],formula:"Target / Aktual × 100%",contoh:"Cost of fund, biaya ATK, air, listrik, BBM, konsumsi, rapat"},
-  {nama:"Minimize B",skor:["< 40%","≥ 40% s.d. < 60%","≥ 60% s.d. < 80%","≥ 80% s.d. ≤ 100%","> 100%"],formula:"Target / Aktual × 100%",contoh:"Peringkat TKS, GCG. Target 2"},
+  {nama:"Minimize B",skor:["< 40%","≥ 40% s.d. < 60%","≥ 60% s.d. < 80%","≥ 80% s.d. ≤ 120%","> 120%"],formula:"Target / Aktual × 100%",contoh:"Peringkat TKS, GCG. Target 2"},
   {nama:"Minimize C",skor:["> 1%","> 0,25% s.d. ≤ 1%","> 0% s.d. ≤ 0,25%","= 0%","< 0%"],formula:"Aktual − Target",contoh:"Rasio NPL Gross"},
   {nama:"Minimize D",skor:["> 50","> 10 s.d. ≤ 50","> 0 s.d. ≤ 10","= 0","-"],formula:"Aktual − Target",contoh:"KPI Denda / Kerugian Regulator (Target 0)"},
   {nama:"Faster is better",skor:["< 80%","≥ 80% s.d. < 100%","≥ 100% s.d. < 110%","≥ 110% s.d. ≤ 120%","> 120%"],formula:"Target waktu / Aktual waktu × 100%",contoh:"SLA. Berlaku tahun 2027"},
@@ -91,7 +91,7 @@ function rowsFromPolaritas(list){
     "maximize b":{kode:"maximize_b",nama:"Maximize B",rumus:"maximize",batas2:80,batas3:100,batas4:110,batas5:120,keterangan:FALLBACK_ROWS[1].contoh,urutan:2},
     "maximize c":{kode:"maximize_c",nama:"Maximize C",rumus:"maximize",batas2:60,batas3:100,batas4:120,batas5:140,keterangan:FALLBACK_ROWS[2].contoh,urutan:3},
     "minimize a":{kode:"minimize_a",nama:"Minimize A",rumus:"minimize",batas2:60,batas3:100,batas4:110,batas5:120,keterangan:FALLBACK_ROWS[3].contoh,urutan:4},
-    "minimize b":{kode:"minimize_b",nama:"Minimize B",rumus:"minimize",batas2:40,batas3:60,batas4:80,batas5:100,keterangan:FALLBACK_ROWS[4].contoh,urutan:5},
+    "minimize b":{kode:"minimize_b",nama:"Minimize B",rumus:"minimize",batas2:40,batas3:60,batas4:80,batas5:120,keterangan:FALLBACK_ROWS[4].contoh,urutan:5},
     "minimize c":{kode:"minimize_c",nama:"Minimize C",rumus:"stabilize",batas2:0.25,batas3:1,batas4:2,batas5:3,keterangan:FALLBACK_ROWS[5].contoh,urutan:6},
     "minimize d":{kode:"minimize_d",nama:"Minimize D",rumus:"stabilize",batas2:10,batas3:50,batas4:999,batas5:999,keterangan:FALLBACK_ROWS[6].contoh,urutan:7},
     "faster is better":{kode:"faster",nama:"Faster is better",rumus:"faster",batas2:80,batas3:100,batas4:110,batas5:120,keterangan:FALLBACK_ROWS[7].contoh,urutan:8},
@@ -186,7 +186,7 @@ function o({className:s,headerClassName:l="bg-slate-800",showContoh:show=true}){
           e.jsx("td",{className:"py-1 text-slate-500",children:v[2]}),
         ]},v[0]+v[1]))})}),
       ]}),
-      e.jsx("p",{className:"px-3 pb-3 text-[10px] text-slate-500 leading-snug",children:"Rentang skor mengikuti Master KPI → Polaritas. Skor 5 Minimize B = pencapaian di atas 100%. Skor 1 Faster is better = di bawah 80%."}),
+      e.jsx("p",{className:"px-3 pb-3 text-[10px] text-slate-500 leading-snug",children:"Rentang skor mengikuti Master KPI → Polaritas. Skor 5 Minimize B = pencapaian di atas 120%. Skor 1 Faster is better = di bawah 80%."}),
     ]}),
   ]});
 }

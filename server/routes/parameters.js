@@ -314,7 +314,7 @@ const POLARITAS_SEED = [
   ['pol_maximize_b', 'maximize_b', 'Maximize B', 'maximize', 'B', 'Kinerja Supporting, tindaklanjut temuan.', 2, 80, 100, 110, 120],
   ['pol_maximize_c', 'maximize_c', 'Maximize C', 'maximize', 'C', 'KPI Indeks kepuasan pelanggan dll. Target 3.', 3, 60, 100, 120, 140],
   ['pol_minimize_a', 'minimize_a', 'Minimize A', 'minimize', 'A', 'Cost of fund, Biaya ATK BBC, air, listrik, BBM, konsumsi dan pertemuan rapat.', 4, 60, 100, 110, 120],
-  ['pol_minimize_b', 'minimize_b', 'Minimize B', 'minimize', 'B', 'KPI Peringkat TKS, GCG dll. Target 2.', 5, 40, 60, 80, 100],
+  ['pol_minimize_b', 'minimize_b', 'Minimize B', 'minimize', 'B', 'KPI Peringkat TKS, GCG dll. Target 2.', 5, 40, 60, 80, 120],
   ['pol_minimize_c', 'minimize_c', 'Minimize C', 'stabilize', 'C', 'KPI Rasio NPL Gross.', 6, 0.25, 1, 2, 3],
   ['pol_minimize_d', 'minimize_d', 'Minimize D', 'stabilize', 'C', 'Khusus KPI Denda / Kerugian Regulator (Target 0) — Aktual dikurangi Target. Skor 4 = 0, skor 3 ≤ 10, skor 2 ≤ 50.', 7, 10, 50, 999, 999],
   ['pol_faster', 'faster', 'Faster is better', 'faster', 'B', 'KPI Tindaklanjut temuan (kedepan), SLA. Berlaku untuk tahun 2027.', 8, 80, 100, 110, 120],
@@ -381,6 +381,8 @@ function ensurePolaritas() {
       }
       // Urutan tampilan: Max A/B/C → Min A/B/C/D → Faster
       await db.query("UPDATE polaritas SET urutan = 7, batas2 = 10, batas3 = 50, batas4 = 999, batas5 = 999 WHERE kode = 'minimize_d'");
+      // Selaras Excel: Minimize B skor 4 = ≥80% s.d. ≤120%, skor 5 = >120%
+      await db.query("UPDATE polaritas SET batas2 = 40, batas3 = 60, batas4 = 80, batas5 = 120 WHERE kode = 'minimize_b'");
       await db.query("UPDATE polaritas SET urutan = 8 WHERE kode = 'faster'");
       const [rows] = await db.query('SELECT kode, rumus, skala, batas2, batas3, batas4, batas5 FROM polaritas');
       setPolaritasMeta(rows);

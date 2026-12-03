@@ -1,0 +1,1361 @@
+[
+  {
+    "name": "Efisiensi Biaya Kegiatan Korporasi",
+    "weight": 10.0,
+    "target_raw": 0.1,
+    "perspective": "Finansial",
+    "monthly_data": {
+      "Jan": 1009.0,
+      "Feb": 2018.184194,
+      "Mar": 3027.276291,
+      "Apr": 4036.368388,
+      "Mei": 5045.460485,
+      "Jun": 6054.552582,
+      "Jul": 7063.644679,
+      "Ags": 8072.736776,
+      "Sep": 0.0
+    },
+    "monthly_target": {
+      "Jan": 4013.0,
+      "Feb": 4013.1737011696882,
+      "Mar": 8026.343389169688,
+      "Apr": 16052.678752,
+      "Mei": 20065.84844,
+      "Jun": 24079.018128,
+      "Jul": 28092.187815999998,
+      "Ags": 32105.357504,
+      "Sep": 36118.527192,
+      "Okt": 40131.69688,
+      "Nov": 44144.866568,
+      "Des": 48158.036256
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 5.0,
+        "skor": 0.5
+      },
+      "Feb": {
+        "index": 5.0,
+        "skor": 0.5
+      },
+      "Mar": {
+        "index": 5.0,
+        "skor": 0.5
+      },
+      "Apr": {
+        "index": 5.0,
+        "skor": 0.5
+      },
+      "Mei": {
+        "index": 5.0,
+        "skor": 0.5
+      },
+      "Jun": {
+        "index": 5.0,
+        "skor": 0.5
+      },
+      "Jul": {
+        "index": 5.0,
+        "skor": 0.5
+      },
+      "Ags": {
+        "index": 5.0,
+        "skor": 0.5
+      },
+      "Sep": {
+        "index": 5.0,
+        "skor": 0.5
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Kepuasan Pemegang Saham",
+    "weight": 5.0,
+    "target_raw": 3,
+    "perspective": "Customer",
+    "monthly_data": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0
+    },
+    "monthly_target": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0,
+      "Okt": 3.0,
+      "Nov": 3.0,
+      "Des": 3.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Kepuasan Manajemen terhadap Layanan Corporate Secretary",
+    "weight": 10.0,
+    "target_raw": 3,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0
+    },
+    "monthly_target": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0,
+      "Okt": 3.0,
+      "Nov": 3.0,
+      "Des": 3.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Corporate Image Index",
+    "weight": 10.0,
+    "target_raw": 3,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0
+    },
+    "monthly_target": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0,
+      "Okt": 3.0,
+      "Nov": 3.0,
+      "Des": 3.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.30000000000000004
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Positive Media Sentiment",
+    "weight": 5.0,
+    "target_raw": 1,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0
+    },
+    "monthly_target": {
+      "Jan": 0.8,
+      "Feb": 0.8,
+      "Mar": 0.8,
+      "Apr": 0.8,
+      "Mei": 0.8,
+      "Jun": 0.8,
+      "Jul": 0.8,
+      "Ags": 0.8,
+      "Sep": 0.8,
+      "Okt": 0.8,
+      "Nov": 0.8,
+      "Des": 0.8
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Feb": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Mar": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Apr": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Keterbukaan Informasi",
+    "weight": 5.0,
+    "target_raw": 1,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0
+    },
+    "monthly_target": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0,
+      "Ags": 1.0,
+      "Sep": 1.0,
+      "Okt": 1.0,
+      "Nov": 1.0,
+      "Des": 1.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Followers Social Media Perusahaan [IG: banksumutnews, Tiktok, Youtube]",
+    "weight": 5.0,
+    "target_raw": 0.2,
+    "perspective": "Internal Bisnis Proses",
+    "monthly_data": {
+      "Jan": 0.11,
+      "Feb": 0.11,
+      "Mar": 0.11,
+      "Apr": 0.11,
+      "Mei": 0.11,
+      "Jun": 0.11,
+      "Jul": 0.11
+    },
+    "monthly_target": {
+      "Jan": 0.2,
+      "Feb": 0.2,
+      "Mar": 0.2,
+      "Apr": 0.2,
+      "Mei": 0.2,
+      "Jun": 0.2,
+      "Jul": 0.2,
+      "Ags": 0.2,
+      "Sep": 0.2,
+      "Okt": 0.2,
+      "Nov": 0.2,
+      "Des": 0.2
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Feb": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Mar": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Apr": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Mei": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Jun": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Jul": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Ags": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Sep": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Issue Resolution Success Rate",
+    "weight": 5.0,
+    "target_raw": 0.9,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0
+    },
+    "monthly_target": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0,
+      "Ags": 1.0,
+      "Sep": 1.0,
+      "Okt": 1.0,
+      "Nov": 1.0,
+      "Des": 1.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Nilai Realisasi CSR Bank Sumut",
+    "weight": 5.0,
+    "target_raw": "85%",
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 0.0,
+      "Feb": 0.0,
+      "Mar": 0.0,
+      "Apr": 0.0,
+      "Mei": 0.0,
+      "Jun": 202.162332,
+      "Jul": 213.160332,
+      "Sep": 0.0
+    },
+    "monthly_target": {
+      "Jan": 0.0,
+      "Feb": 0.0,
+      "Mar": 0.0,
+      "Apr": 187.0,
+      "Mei": 374.0,
+      "Jun": 561.0,
+      "Jul": 935.0,
+      "Ags": 1870.0,
+      "Sep": 3740.0,
+      "Okt": 9350.0,
+      "Nov": 14960.0,
+      "Des": 18700.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Feb": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Mar": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Apr": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Mei": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Jun": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Jul": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Ags": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Sep": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Nilai Realisasi CSR yang Mendukung RAKB",
+    "weight": 5.0,
+    "target_raw": "85%",
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 0.0,
+      "Feb": 0.0,
+      "Mar": 0.0,
+      "Apr": 0.0,
+      "Mei": 0.0,
+      "Jun": 0.0,
+      "Jul": 0.0,
+      "Sep": 0.0
+    },
+    "monthly_target": {
+      "Jan": 0.0,
+      "Feb": 0.0,
+      "Mar": 0.0,
+      "Apr": 8.5,
+      "Mei": 17.0,
+      "Jun": 25.5,
+      "Jul": 42.5,
+      "Ags": 85.0,
+      "Sep": 170.0,
+      "Okt": 425.0,
+      "Nov": 680.0,
+      "Des": 850.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Feb": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Mar": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Apr": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Mei": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Jun": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Jul": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Ags": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Sep": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "SLA Implementasi CSR",
+    "weight": 5.0,
+    "target_raw": 0.95,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0,
+      "Ags": 1.0,
+      "Sep": 1.0
+    },
+    "monthly_target": {
+      "Jan": 0.05,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0,
+      "Ags": 1.0,
+      "Sep": 1.0,
+      "Okt": 1.0,
+      "Nov": 1.0,
+      "Des": 1.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mei": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Jun": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Jul": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Ags": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Sep": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Reputional Risk Incident",
+    "weight": 5.0,
+    "target_raw": 0,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 0.0,
+      "Feb": 2.0,
+      "Mar": 1.0,
+      "Apr": 0.0,
+      "Mei": 0.0,
+      "Jun": 2.0,
+      "Jul": 5.0
+    },
+    "monthly_target": {
+      "Jan": 0.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 0.0,
+      "Mei": 0.0,
+      "Jun": 1.0,
+      "Jul": 1.0,
+      "Ags": 1.0,
+      "Sep": 0.0,
+      "Okt": 0.0,
+      "Nov": 1.0,
+      "Des": 1.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 4.0,
+        "skor": 0.2
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mar": {
+        "index": 4.0,
+        "skor": 0.2
+      },
+      "Apr": {
+        "index": 4.0,
+        "skor": 0.2
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "SLA Laporan Regulator",
+    "weight": 5.0,
+    "target_raw": 1,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0
+    },
+    "monthly_target": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0,
+      "Ags": 1.0,
+      "Sep": 1.0,
+      "Okt": 1.0,
+      "Nov": 1.0,
+      "Des": 1.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Penyelesaian Tindak Lanjut Temuan sesuai Komitmen",
+    "weight": 5.0,
+    "target_raw": 1,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0
+    },
+    "monthly_target": {
+      "Jan": 1.0,
+      "Feb": 1.0,
+      "Mar": 1.0,
+      "Apr": 1.0,
+      "Mei": 1.0,
+      "Jun": 1.0,
+      "Jul": 1.0,
+      "Ags": 1.0,
+      "Sep": 1.0,
+      "Okt": 1.0,
+      "Nov": 1.0,
+      "Des": 1.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Realisasi Program Kerja RBB Divisi sesuai Timeline",
+    "weight": 5.0,
+    "target_raw": 0.95,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 1.51,
+      "Feb": 2.15,
+      "Mar": 0.0475,
+      "Apr": 0.065,
+      "Mei": 0.1,
+      "Jun": 0.1773,
+      "Jul": 0.2181
+    },
+    "monthly_target": {
+      "Jan": 0.95,
+      "Feb": 0.95,
+      "Mar": 0.95,
+      "Apr": 0.95,
+      "Mei": 0.95,
+      "Jun": 0.95,
+      "Jul": 0.95,
+      "Ags": 0.95,
+      "Sep": 0.95,
+      "Okt": 0.95,
+      "Nov": 0.95,
+      "Des": 0.95
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Feb": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Mar": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Apr": {
+        "index": 1.0,
+        "skor": 0.05
+      },
+      "Mei": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Jun": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Jul": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Ags": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Sep": {
+        "index": 5.0,
+        "skor": 0.25
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Culture Implementation Index",
+    "weight": 5.0,
+    "target_raw": 3,
+    "perspective": "Learning & Growth/People",
+    "monthly_data": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0
+    },
+    "monthly_target": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0,
+      "Okt": 3.0,
+      "Nov": 3.0,
+      "Des": 3.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  },
+  {
+    "name": "Employee Integrity Index",
+    "weight": 5.0,
+    "target_raw": 3,
+    "perspective": null,
+    "monthly_data": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0
+    },
+    "monthly_target": {
+      "Jan": 3.0,
+      "Feb": 3.0,
+      "Mar": 3.0,
+      "Apr": 3.0,
+      "Mei": 3.0,
+      "Jun": 3.0,
+      "Jul": 3.0,
+      "Ags": 3.0,
+      "Sep": 3.0,
+      "Okt": 3.0,
+      "Nov": 3.0,
+      "Des": 3.0
+    },
+    "excel_scores": {
+      "Jan": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Feb": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mar": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Apr": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Mei": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jun": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Jul": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Ags": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Sep": {
+        "index": 3.0,
+        "skor": 0.15000000000000002
+      },
+      "Okt": {
+        "index": null,
+        "skor": null
+      },
+      "Nov": {
+        "index": null,
+        "skor": null
+      },
+      "Des": {
+        "index": null,
+        "skor": null
+      }
+    }
+  }
+]

@@ -1,0 +1,7 @@
+# Format: username_or_npp,password
+# Jangan commit file users.csv yang berisi password staging/produksi.
+# Ideal: 2400 baris unik untuk uji tutup buku.
+username,password
+1001,PasswordStaging1
+1002,PasswordStaging2
+1003,PasswordStaging3

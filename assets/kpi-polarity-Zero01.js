@@ -7,7 +7,7 @@ const f = [
 
 const kbBatasPreset = { A: [60, 100, 105, 110], B: [80, 100, 110, 120], C: [60, 100, 120, 140] };
 const kbMinA = [60, 100, 110, 120];
-const kbMinB = [40, 60, 80, 100];
+const kbMinB = [40, 60, 80, 120];
 const kbMinC = [0.25, 1, 2, 3];
 function kbRowBatas(row, skala) {
   const fromList = Array.isArray(row && row.batas) ? row.batas.map(Number) : [row && row.batas2, row && row.batas3, row && row.batas4, row && row.batas5].map(Number);
