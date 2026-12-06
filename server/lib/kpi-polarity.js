@@ -121,7 +121,7 @@ function maximizeAPencapaian(actual, target) {
 
 /**
  * Minimize A penuh (hasil dalam % untuk band skor):
- * IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(T))
+ * IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(R))
  * Catatan: cabang R≠0 & T=0 tidak terdefinisi (bagi nol) → 0%.
  */
 function minimizeAPencapaian(actual, target) {
@@ -134,7 +134,7 @@ function minimizeAPencapaian(actual, target) {
     return 0;
   }
   if (t === 0) return 0;
-  return (1 + (t - a) / Math.abs(t)) * 100;
+  return (1 + (t - a) / Math.abs(a)) * 100;
 }
 
 /**
@@ -159,7 +159,7 @@ function computePencapaianByPolarity(actual, target, polarity = 'maximize', opti
     return Math.round((a - t) * 100) / 100;
   }
 
-  // Minimize A: IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(T))
+  // Minimize A: IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(R))
   if (isMinimizeA(polarity)) {
     return minimizeAPencapaian(a, t);
   }

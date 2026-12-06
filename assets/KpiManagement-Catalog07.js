@@ -24,7 +24,7 @@ function KbSatuanTab() {
   const skalaFormula = (rumus, kode) => {
     const rr = String(rumus || "").toLowerCase();
     const kk = String(kode || "").toLowerCase();
-    if (kk === "minimize_a") return "IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(T))";
+    if (kk === "minimize_a") return "IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(R))";
     if (rr === "maximize") return "Aktual / Target × 100%";
     if (rr === "minimize") return "Target / Aktual × 100%";
     if (rr === "faster") return "Target waktu / Aktual waktu × 100%";
@@ -261,7 +261,7 @@ function kbNumId(v) {
 function kbPolFormula(rumus, kode) {
   const r = String(rumus || "").toLowerCase();
   const k = String(kode || "").toLowerCase();
-  if (k === "minimize_a") return "IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(T))";
+  if (k === "minimize_a") return "IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(R))";
   if (r === "maximize") return "Aktual/Target X 100%";
   if (r === "minimize") return "Target/Aktual X 100%";
   if (r === "faster") return "Target waktu/Aktual waktu X 100%";
