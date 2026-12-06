@@ -65,6 +65,10 @@ function fmtNum(t){
   const d=parseFloat(t);
   return Number.isNaN(d)||d<=0?"-":d.toLocaleString("id-ID",{minimumFractionDigits:1,maximumFractionDigits:1});
 }
+function fmtNum2(t){
+  const d=parseFloat(t);
+  return Number.isNaN(d)||d<=0?"-":d.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
 function shortLabel(s,n=18){
   const t=String(s||"");
   return t.length>n?t.slice(0,n-1)+"…":t;
@@ -197,8 +201,8 @@ function DashboardOverview(){
       key,
       label:PERSPECTIVE_LABEL[key]||key,
       bobot,
-      pencapaian:Math.round((stat.pencapaianTotal||0)*10)/10,
-      skor:Math.round((stat.skorTotal||0)*10)/10,
+      pencapaian:kbRound2(stat.pencapaianTotal||0),
+      skor:kbRound2(stat.skorTotal||0),
       klasifikasi:stat.klasifikasi
     };
   }),[rows]);
@@ -277,8 +281,8 @@ function DashboardOverview(){
             a.label
           ]}),
           e.jsx("td",{className:"px-2 py-2 text-right tabular-nums",children:fmtNum(a.bobot)}),
-          e.jsxs("td",{className:"px-2 py-2 text-right tabular-nums font-semibold",children:[fmtNum(a.pencapaian),"%"]}),
-          e.jsx("td",{className:"px-2 py-2 text-right tabular-nums",children:fmtNum(a.skor)}),
+          e.jsxs("td",{className:"px-2 py-2 text-right tabular-nums font-semibold",children:[fmtNum2(a.pencapaian),"%"]}),
+          e.jsx("td",{className:"px-2 py-2 text-right tabular-nums",children:fmtNum2(a.skor)}),
           e.jsx("td",{className:cn("px-4 py-2",toneOf(a.klasifikasi)),children:a.klasifikasi&&a.klasifikasi!=="-"?a.klasifikasi:"-"})
         ]},a.key))})
       ]})})
