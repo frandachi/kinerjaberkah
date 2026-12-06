@@ -5,7 +5,7 @@ const authorizeRole = require('../middleware/authorize');
 const { auditMiddleware, logActivity } = require('../middleware/audit');
 const { getGapSummary, getGapList, inferLevelUnit } = require('../lib/kpi-gap-utils');
 const { buildKpiRecords, getTemplateKpis } = require('../lib/kpi-template-engine');
-const { computeKpiYtdScores, computeYtdActual, normalizeUnit, predikatFromSkor, predikatFromPencapaian } = require('../lib/kpi-scoring');
+const { computeKpiYtdScores, computeYtdActual, normalizeUnit, predikatFromSkor, predikatFromPencapaian, round2 } = require('../lib/kpi-scoring');
 const { buildJabatanUnitScope } = require('../lib/kpi-scope');
 const {
   mergeMonthlyDataRespectingLock,
@@ -341,9 +341,9 @@ function computeBankSummaryStats(kpis) {
     }
   });
 
-  const pencapaianTotal = scoredWeight > 0 ? weightedPencapaian / scoredWeight : 0;
+  const pencapaianTotal = round2(scoredWeight > 0 ? weightedPencapaian / scoredWeight : 0);
   const kpiTotal = kpis.length;
-  const skorAkhir = sumWeight > 0 ? (sumHasil / sumWeight) * 100 : 0;
+  const skorAkhir = round2(sumWeight > 0 ? (sumHasil / sumWeight) * 100 : 0);
   const predikatSkor = predikatFromSkor(skorAkhir);
 
   return {
@@ -351,7 +351,7 @@ function computeBankSummaryStats(kpis) {
     pencapaianTotal,
     kpiTercapai,
     kpiTotal,
-    kpiTercapaiPersen: scoredCount > 0 ? (kpiTercapai / scoredCount) * 100 : 0,
+    kpiTercapaiPersen: scoredCount > 0 ? round2((kpiTercapai / scoredCount) * 100) : 0,
     klasifikasi: predikatFromPencapaian(pencapaianTotal, scoredCount > 0),
     scoredCount,
     coveragePersen: kpiTotal > 0 ? Math.round((scoredCount / kpiTotal) * 100) : 0,

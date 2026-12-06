@@ -2,6 +2,15 @@ const { normalizePolarity, computePencapaianByPolarity, polaritySkala, polarityB
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
 
+/** Bulatkan skor akhir ke 2 desimal (half up, tahan galat floating point). */
+function round2(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  const sign = n < 0 ? -1 : 1;
+  const abs = Math.abs(n);
+  return (sign * Math.round(Number((abs * 100).toPrecision(15)))) / 100;
+}
+
 /** Index bulan terakhir yang sudah dihitung (bulan sebelum bulan berjalan, WIB). Januari → -1. */
 function lastClosedMonthIndexForScore(now = new Date()) {
   return new Date(now.getTime() + 7 * 3600 * 1000).getUTCMonth() - 1;
@@ -511,10 +520,8 @@ function averageMonthlyScores(kpi, monthlyData, monthlyTarget) {
   }
   if (!monthRows.length) return null;
   const count = monthRows.length;
-  const pencapaian =
-    Math.round((monthRows.reduce((s, r) => s + r.pencapaian, 0) / count) * 100) / 100;
-  const indeks =
-    Math.round((monthRows.reduce((s, r) => s + r.indeks, 0) / count) * 10000) / 10000;
+  const pencapaian = round2(monthRows.reduce((s, r) => s + r.pencapaian, 0) / count);
+  const indeks = round2(monthRows.reduce((s, r) => s + r.indeks, 0) / count);
   // Excel: kontribusi = rata-rata indeks × bobot/100 (bukan rata-rata ROUND bulanan)
   const hasil = computeHasil(weight, indeks, 1);
   return {
@@ -751,8 +758,8 @@ function summarizeKpiSet(kpis = [], months = null) {
     scoredCount += 1;
     if (pencapaian >= 100) tercapai += 1;
   }
-  const pencapaian = scoredWeight > 0 ? weightedPencapaian / scoredWeight : 0;
-  const skor = sumWeight > 0 ? (sumHasil / sumWeight) * 100 : 0;
+  const pencapaian = round2(scoredWeight > 0 ? weightedPencapaian / scoredWeight : 0);
+  const skor = round2(sumWeight > 0 ? (sumHasil / sumWeight) * 100 : 0);
   return {
     pencapaian,
     skor,
@@ -779,6 +786,7 @@ module.exports = {
   predikatFromSkor,
   scoreScale,
   summarizeKpiSet,
+  round2,
   normalizeUnit,
   computeHasil,
   isMonthClosedForScore,

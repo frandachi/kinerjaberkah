@@ -12,6 +12,8 @@ import{B as BarChart}from"./BarChart-BOhpV_sO.js";
 import{L as LineChart,C as CartesianGrid,a as Line}from"./LineChart-DZBwNciV.js";
 import{X as XAxis,Y as YAxis}from"./YAxis-gvmD1SJ7.js";
 import{P as PieChart,a as Pie}from"./PieChart-B8_1Ow04.js";
+function kbRound2(v){const n=Number(v);if(!Number.isFinite(n))return 0;const s=n<0?-1:1;const a=Math.abs(n);return s*Math.round(Number((a*100).toPrecision(15)))/100}
+
 import"./vendor-CvVmYoZI.js";
 
 const PERSPECTIVE_LABEL={
@@ -78,7 +80,7 @@ function chartRows(list,nameOf){
     no:i+1,
     name:shortLabel(nameOf(a),16),
     full:nameOf(a),
-    skor:Math.round((Number(a.skor)||0)*100)/100
+    skor:kbRound2(Number(a.skor)||0)
   }));
 }
 function RealisasiTargetChart({title,data}){

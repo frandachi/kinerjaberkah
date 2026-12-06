@@ -21,6 +21,8 @@ import{C as mt,c as xt}from"./card-jQ2tvwnD.js";
 import{P as ht}from"./PageHeader-DdzXL2rh.js";
 import"./vendor-CvVmYoZI.js";
 import{P as POL_OPTS}from"./kpi-polarity-Zero02.js";
+function kbRound2(v){const n=Number(v);if(!Number.isFinite(n))return 0;const s=n<0?-1:1;const a=Math.abs(n);return s*Math.round(Number((a*100).toPrecision(15)))/100}
+
 
 /** Kepala unit yang KPI Individu-nya jadi sumber KPI Unit. */
 function isPemimpinHead(j=""){
@@ -173,7 +175,7 @@ function ge(j){
   return Number.isNaN(l)||l<=0?"-":l.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 
-function kb2(d){return String(Math.round((Number(d)+Number.EPSILON)*100)/100)}
+function kb2(d){return String(kbRound2(Number(d)+Number.EPSILON))}
 function kbBobot(v){const n=Number(v);if(!Number.isFinite(n))return"—";const r=Math.round(n*100)/100;return r.toFixed(2).replace(/\.00$/,"").replace(/(\.\d)0$/,"$1")}
 /** Rasio pertumbuhan Excel (0.67), bukan poin persen (67.16%). */
 function kbIsPertumbuhanPembiayaan(kpi){
@@ -184,7 +186,7 @@ function fmtVal(kpi,num){
   const d=Number(num);
   if(!Number.isFinite(d))return"-";
   const kind=lt(kpi&&kpi.unit);
-  const r=Math.round((d+Number.EPSILON)*100)/100;
+  const r=kbRound2(d+Number.EPSILON);
   // Realisasi/target selalu ROUND 2 desimal
   // Pertumbuhan O/S Pembiayaan: tampil desimal Excel (0.67), tanpa tanda %
   if(kbIsPertumbuhanPembiayaan(kpi))return r.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -802,7 +804,7 @@ function buildRankingRowsFromGroups(ce, {formatUnitKerja, isUnitCabang}={}){
     const st=dt(rows);
     const skorRaw=st.scoredCount>0?Number(st.skorAkhir)||0:0;
     // Samakan tampilan UI (.toFixed(2)) dengan angka di Excel
-    const skor=skorRaw>0?Math.round((skorRaw+Number.EPSILON)*100)/100:0;
+    const skor=skorRaw>0?kbRound2(skorRaw+Number.EPSILON):0;
     const meta=lookupUnitMeta(unit);
     const unitType=(rows[0]&&rows[0].unit_type)||inferUT(unit)||"";
     const masterType=meta&&meta.type||"";

@@ -23,7 +23,7 @@
   // puluhan MB (MonthLine 650KB, dll) di setiap deploy.
   const BASE = "/kinerjaberkah/assets/";
   const CANON = "index-CdyJlLvAQ.js";
-  const VERSION = "20261206f";
+  const VERSION = "20261206g";
   try { localStorage.removeItem("kb_periode_settings"); } catch {}
   const LS_KEY = "kb_index_cache_v";
 
@@ -54,6 +54,9 @@
     BASE + "Scorecard-B7oCx77H.js",
     BASE + "kpi-individu-export-Core01.js",
     BASE + "LaporanAnalisis-Export04.js",
+    BASE + "LaporanAnalisis-Export03.js",
+    BASE + "kpi-summary-zp-GQLPf.js",
+    BASE + "OKRJabatan-PerfList01.js",
     BASE + "Dashboard-Score01.js",
     BASE + "KonsolidasiUnit-Wrap01.js",
     BASE + "KPIIndividu-MonthLine04.js",
