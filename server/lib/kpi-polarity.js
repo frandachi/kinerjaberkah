@@ -79,6 +79,11 @@ function isMaximizeA(polarity) {
   return true;
 }
 
+/** Minimize A saja (bukan B/C/D). */
+function isMinimizeA(polarity) {
+  return String(polarity || '').trim().toLowerCase() === 'minimize_a';
+}
+
 /**
  * Samakan skala % bila Realisasi/Target tercampur rasio (0,95) vs persen (95/100).
  * Hanya saat rasio mentah ekstrem (>300% atau <5%) agar angka wajar tidak diubah.
@@ -115,10 +120,29 @@ function maximizeAPencapaian(actual, target) {
 }
 
 /**
+ * Minimize A penuh (hasil dalam % untuk band skor):
+ * IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(T))
+ * Catatan: cabang R≠0 & T=0 tidak terdefinisi (bagi nol) → 0%.
+ */
+function minimizeAPencapaian(actual, target) {
+  const a = parseFloat(actual);
+  const t = parseFloat(target);
+  if (!Number.isFinite(a) || !Number.isFinite(t)) return 0;
+  if (a === 0) {
+    if (t > 0) return 200;
+    if (t === 0) return 100;
+    return 0;
+  }
+  if (t === 0) return 0;
+  return (1 + (t - a) / Math.abs(t)) * 100;
+}
+
+/**
  * Hitung % pencapaian sesuai polaritas:
  * - Maximize A (flag): rumus Excel di maximizeAPencapaian
+ * - Minimize A: rumus Excel di minimizeAPencapaian
  * - Maximize B/C: (Realisasi ÷ Target) × 100%; Target 0 → 0%
- * - Minimize/Faster: (Target ÷ Realisasi) × 100%
+ * - Minimize B/Faster: (Target ÷ Realisasi) × 100%
  * - Minimize C / stabilize: ROUND(Realisasi − Target, 2) %
  */
 function computePencapaianByPolarity(actual, target, polarity = 'maximize', options = {}) {
@@ -135,6 +159,11 @@ function computePencapaianByPolarity(actual, target, polarity = 'maximize', opti
     return Math.round((a - t) * 100) / 100;
   }
 
+  // Minimize A: IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(T))
+  if (isMinimizeA(polarity)) {
+    return minimizeAPencapaian(a, t);
+  }
+
   // Target 0 & Realisasi 0:
   // - Minimize/Faster: 100%
   // - Maximize A (flag): 100%
@@ -145,7 +174,7 @@ function computePencapaianByPolarity(actual, target, polarity = 'maximize', opti
     return 0;
   }
 
-  // Minimize/Faster: Target ÷ Realisasi (positif & negatif).
+  // Minimize B/Faster: Target ÷ Realisasi (positif & negatif).
   if (mode === 'minimize' || mode === 'faster') {
     if (a === 0) return 100;
     return (t / a) * 100;
@@ -177,6 +206,8 @@ module.exports = {
   computePencapaianByPolarity,
   normalizeMaximizePercentPair,
   isMaximizeA,
+  isMinimizeA,
+  minimizeAPencapaian,
   POLARITY_VALUES,
   setPolaritasMeta,
   polaritySkala,

@@ -21,8 +21,10 @@ function KbSatuanTab() {
   const { data: usage } = J({ queryKey: ["satuans", "usage"], queryFn: () => P.getSatuanUsage().catch(() => null) });
   const { data: skalaPols = [] } = J({ queryKey: ["polaritas"], queryFn: async () => { const rows = await P.getPolaritas().catch(() => []); kbRememberPol(rows); return Array.isArray(rows) ? rows : []; } });
   const inv = () => qc.invalidateQueries({ queryKey: ["satuans"] });
-  const skalaFormula = (rumus) => {
+  const skalaFormula = (rumus, kode) => {
     const rr = String(rumus || "").toLowerCase();
+    const kk = String(kode || "").toLowerCase();
+    if (kk === "minimize_a") return "IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(T))";
     if (rr === "maximize") return "Aktual / Target × 100%";
     if (rr === "minimize") return "Target / Aktual × 100%";
     if (rr === "faster") return "Target waktu / Aktual waktu × 100%";
@@ -163,7 +165,7 @@ function KbSatuanTab() {
           e.jsx(g, {
             className: "p-3 space-y-2 text-xs text-slate-600",
             children: (sortedSkalaPols.length
-              ? sortedSkalaPols.map((row)=>[row.nama||row.kode, skalaFormula(row.rumus)])
+              ? sortedSkalaPols.map((row)=>[row.nama||row.kode, skalaFormula(row.rumus, row.kode)])
               : [
                   ["Max A/B/C", "Aktual/Target X 100%"],
                   ["Min A/B", "Target/Aktual X 100%"],
@@ -256,8 +258,10 @@ function kbNumId(v) {
   if (!Number.isFinite(n)) return String(v ?? "");
   return String(Math.round(n * 100) / 100).replace(".", ",");
 }
-function kbPolFormula(rumus) {
+function kbPolFormula(rumus, kode) {
   const r = String(rumus || "").toLowerCase();
+  const k = String(kode || "").toLowerCase();
+  if (k === "minimize_a") return "IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(T))";
   if (r === "maximize") return "Aktual/Target X 100%";
   if (r === "minimize") return "Target/Aktual X 100%";
   if (r === "faster") return "Target waktu/Aktual waktu X 100%";
@@ -335,7 +339,7 @@ function KbPolaritasPane() {
       e.jsx("tbody", { children: isLoading ? e.jsx("tr", { children: e.jsx("td", { colSpan: 9, className: "px-3 py-8", children: e.jsx(ue, { className: "h-8" }) }) }) : list.length === 0 ? e.jsx("tr", { children: e.jsx("td", { colSpan: 9, className: "px-3 py-8 text-center text-slate-400", children: "Belum ada polaritas" }) }) : [...list].sort((a2,b2)=>{const ord=["maximize_a","maximize_b","maximize_c","minimize_a","minimize_b","minimize_c","minimize_d","faster"];const ia=ord.indexOf(String(a2.kode||"").toLowerCase());const ib=ord.indexOf(String(b2.kode||"").toLowerCase());return (ia<0?100:ia)-(ib<0?100:ib)||(Number(a2.urutan)||0)-(Number(b2.urutan)||0);}).map((row) => e.jsxs("tr", { className: "border-t border-slate-100", children: [
         e.jsx("td", { className: "px-2 py-2 font-medium text-slate-800 whitespace-nowrap", children: row.nama }),
         ...kbPolBands(row).map((cell, idx) => e.jsx("td", { className: "px-2 py-2 text-slate-700 whitespace-nowrap tabular-nums", children: cell }, idx)),
-        e.jsx("td", { className: "px-2 py-2 text-slate-700 whitespace-nowrap", children: kbPolFormula(row.rumus) }),
+        e.jsx("td", { className: "px-2 py-2 text-slate-700 whitespace-nowrap", children: kbPolFormula(row.rumus, row.kode) }),
         e.jsx("td", { className: "px-2 py-2 text-slate-600 min-w-[180px]", children: row.keterangan || "—" }),
         e.jsx("td", { className: "px-3 py-2", children: e.jsxs("div", { className: "flex justify-end gap-1", children: [
           canEdit && e.jsx(x, { variant: "ghost", size: "icon", className: "h-8 w-8", title: "Edit", onClick: () => openForm(row), children: e.jsx(H, { className: "w-3.5 h-3.5" }) }),
