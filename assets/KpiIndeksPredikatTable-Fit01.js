@@ -19,7 +19,7 @@ const FALLBACK_ROWS=[
   {nama:"Maximize A",skor:A,formula:"Aktual / Target × 100%",contoh:"Laba, pertumbuhan kredit, Col 1 kredit cair < 1 tahun"},
   {nama:"Maximize B",skor:B,formula:"Aktual / Target × 100%",contoh:"Kinerja supporting, tindak lanjut temuan"},
   {nama:"Maximize C",skor:C,formula:"Aktual / Target × 100%",contoh:"Indeks kepuasan pelanggan. Target 3"},
-  {nama:"Minimize A",skor:["< 60%","≥ 60% s.d. < 100%","≥ 100% s.d. < 110%","≥ 110% s.d. ≤ 120%","> 120%"],formula:"Target / Aktual × 100%",contoh:"Cost of fund, biaya ATK, air, listrik, BBM, konsumsi, rapat"},
+  {nama:"Minimize A",skor:["< 60%","≥ 60% s.d. < 100%","≥ 100% s.d. < 110%","≥ 110% s.d. ≤ 120%","> 120%"],formula:"IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(R))",contoh:"Cost of fund, biaya ATK, air, listrik, BBM, konsumsi, rapat"},
   {nama:"Minimize B",skor:["< 40%","≥ 40% s.d. < 60%","≥ 60% s.d. < 80%","≥ 80% s.d. ≤ 120%","> 120%"],formula:"Target / Aktual × 100%",contoh:"Peringkat TKS, GCG. Target 2"},
   {nama:"Minimize C",skor:["> 1%","> 0,25% s.d. ≤ 1%","> 0% s.d. ≤ 0,25%","= 0%","< 0%"],formula:"Aktual − Target",contoh:"Rasio NPL Gross"},
   {nama:"Minimize D",skor:["> 50","> 10 s.d. ≤ 50","> 0 s.d. ≤ 10","= 0","-"],formula:"Aktual − Target",contoh:"KPI Denda / Kerugian Regulator (Target 0)"},
@@ -43,8 +43,10 @@ function kbNumId(v){
   return String(Math.round(n*100)/100).replace(".",",");
 }
 
-function kbPolFormula(rumus){
+function kbPolFormula(rumus,kode){
   const r=String(rumus||"").toLowerCase();
+  const k=String(kode||"").toLowerCase();
+  if(k==="minimize_a")return"IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(R))";
   if(r==="maximize")return"Aktual / Target × 100%";
   if(r==="minimize")return"Target / Aktual × 100%";
   if(r==="faster")return"Target waktu / Aktual waktu × 100%";
@@ -115,7 +117,7 @@ function rowsFromPolaritas(list){
     .map((row)=>({
       nama:row.nama||row.kode||"—",
       skor:kbPolBands(row),
-      formula:kbPolFormula(row.rumus),
+      formula:kbPolFormula(row.rumus,row.kode),
       contoh:row.keterangan||"—",
       kode:row.kode,
     }));

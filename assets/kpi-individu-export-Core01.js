@@ -125,7 +125,13 @@ export function fmtPct(v) {
   return `${Number.isInteger(r) ? r : r.toFixed(1)}%`;
 }
 
-const round = (v, d = 2) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10 ** d) / 10 ** d);
+const round = (v, d = 2) => {
+  if (v == null || !Number.isFinite(Number(v))) return null;
+  const n = Number(v);
+  const sign = n < 0 ? -1 : 1;
+  const f = 10 ** d;
+  return (sign * Math.round(Number((Math.abs(n) * f).toPrecision(15)))) / f;
+};
 
 function monthPct(k, m) {
   if (!hasMonth(k.monthly_data, m)) return null;
@@ -203,8 +209,8 @@ export function buildReport(p, kpis) {
     rows,
     totals: {
       totalBobot: round(totalBobot, 2),
-      totalSkor,
-      avgYtd,
+      totalSkor: round(totalSkor, 2),
+      avgYtd: round(avgYtd, 2),
       indeks: totalInfo.indeks,
       status: totalInfo.indeks > 0 ? totalInfo.predikat : "",
     },
@@ -953,7 +959,7 @@ export function buildUnitReport(unitName, rows, meta = {}) {
     totals: {
       totalBobot,
       totalSkor: round(skorAkhir, 2),
-      avgYtd: st.pencapaianTotal || 0,
+      avgYtd: round(st.pencapaianTotal || 0, 2),
       indeks: indeksAkhir,
       kategori: skorAkhir > 0 ? nilai.kategori : "-",
       status: skorAkhir > 0 ? nilai.kategori : "",

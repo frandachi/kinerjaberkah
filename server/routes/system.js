@@ -3,6 +3,9 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../db');
 const { activateLimiter } = require('../middleware/rate-limiter');
+const authenticateToken = require('../middleware/auth');
+const authorizeRole = require('../middleware/authorize');
+const { auditMiddleware } = require('../middleware/audit');
 const { computeKpiYtdScores } = require('../lib/kpi-scoring');
 
 const router = express.Router();
@@ -130,10 +133,9 @@ async function buildPublicSummary() {
   };
 }
 
-// Public, unauthenticated aggregate summary (counts + achievement %) used to
-// render the marketing/summary charts on the Login page. Intentionally never
-// exposes individual KPI names, unit names, or personal data.
-router.get('/public-summary', async (req, res) => {
+// Aggregate summary (counts + achievement %). Wajib login: data agregat
+// organisasi bersifat internal dan tidak boleh terbuka tanpa autentikasi.
+router.get('/public-summary', authenticateToken, async (req, res) => {
   try {
     const now = Date.now();
     if (publicSummaryCache.payload && now - publicSummaryCache.at < PUBLIC_SUMMARY_TTL_MS) {
@@ -152,10 +154,6 @@ router.get('/public-summary', async (req, res) => {
     res.status(500).json({ message: 'Terjadi kesalahan pada server' });
   }
 });
-
-const authenticateToken = require('../middleware/auth');
-const authorizeRole = require('../middleware/authorize');
-const { auditMiddleware } = require('../middleware/audit');
 
 /** Backup ringkas data master + KPI (JSON) — superadmin only */
 router.get('/backup', authenticateToken, authorizeRole('superadmin'), async (req, res) => {
@@ -266,13 +264,16 @@ router.post(
   }
 );
 
-/** Ringkasan notifikasi dari approval pending + log terbaru */
+/** Ringkasan notifikasi dari approval pending + log terbaru (difilter per role) */
 router.get('/notifications', authenticateToken, async (req, res) => {
   try {
-    const role = req.user?.role;
+    const role = String(req.user?.role || '').toLowerCase();
+    const userId = req.user?.id;
+    const isAdmin = role === 'admin' || role === 'superadmin';
     const items = [];
 
-    if (role === 'admin' || role === 'superadmin') {
+    // Approval pending hanya relevan & hanya boleh dilihat admin/superadmin.
+    if (isAdmin) {
       const [pending] = await db.query(
         `SELECT COUNT(*) AS c FROM kpis WHERE status IN ('Submitted','submitted','Menunggu','Pending')`
       );
@@ -289,15 +290,28 @@ router.get('/notifications', authenticateToken, async (req, res) => {
       }
     }
 
+    // Admin melihat log seluruh organisasi; pegawai hanya log miliknya sendiri.
     let logs = [];
     try {
-      const [logRows] = await db.query(
-        `SELECT id, user_name, user_role, action, details, created_at
-         FROM activity_logs
-         ORDER BY created_at DESC
-         LIMIT 30`
-      );
-      logs = logRows;
+      if (isAdmin) {
+        const [logRows] = await db.query(
+          `SELECT id, user_name, user_role, action, details, created_at
+           FROM activity_logs
+           ORDER BY created_at DESC
+           LIMIT 30`
+        );
+        logs = logRows;
+      } else {
+        const [logRows] = await db.query(
+          `SELECT id, user_name, user_role, action, details, created_at
+           FROM activity_logs
+           WHERE user_id = ?
+           ORDER BY created_at DESC
+           LIMIT 30`,
+          [userId]
+        );
+        logs = logRows;
+      }
     } catch (_) {
       logs = [];
     }
@@ -313,7 +327,8 @@ router.get('/notifications', authenticateToken, async (req, res) => {
       });
     });
 
-    res.json({ data: items.slice(0, 40), unread: items.filter((i) => i.type === 'approval').length });
+    const unread = isAdmin ? items.filter((i) => i.type === 'approval').length : 0;
+    res.json({ data: items.slice(0, 40), unread });
   } catch (error) {
     console.error('Notifications error:', error.message);
     res.status(500).json({ message: 'Gagal memuat notifikasi' });

@@ -3,7 +3,7 @@ const f = [
   { value: 'maximize_b', label: 'Maximize B', shortLabel: 'Maximize B', formula: 'Pencapaian = (Realisasi ÷ Target) × 100%' },
   { value: 'maximize_c', label: 'Maximize C', shortLabel: 'Maximize C', formula: 'Pencapaian = (Realisasi ÷ Target) × 100%' },
   { value: 'maximize', label: 'Maximize (More is better)', shortLabel: 'Maximize', formula: 'Pencapaian = (Realisasi ÷ Target) × 100%' },
-  { value: 'minimize_a', label: 'Minimize A', shortLabel: 'Minimize A', formula: 'Pencapaian = (Target ÷ Realisasi) × 100%' },
+  { value: 'minimize_a', label: 'Minimize A', shortLabel: 'Minimize A', formula: 'IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(R))' },
   { value: 'minimize_b', label: 'Minimize B', shortLabel: 'Minimize B', formula: 'Pencapaian = (Target ÷ Realisasi) × 100%' },
   { value: 'minimize_c', label: 'Minimize C', shortLabel: 'Minimize C', formula: 'Pencapaian = ROUND(Realisasi − Target, 2) %' },
   { value: 'minimize_d', label: 'Minimize D', shortLabel: 'Minimize D', formula: 'Pencapaian = ROUND(Realisasi − Target, 2) — khusus KPI Denda/Kerugian Regulator, Target 0 (skor 4 = 0, skor 3 ≤ 10, skor 2 ≤ 50)' },
@@ -112,6 +112,23 @@ function kbIsMaximizeA(polarity) {
   if (meta && (meta.skala === 'B' || meta.skala === 'C')) return false;
   return true;
 }
+/** Minimize A saja (bukan B/C/D). */
+function kbIsMinimizeA(polarity) {
+  return String(polarity || '').trim().toLowerCase() === 'minimize_a';
+}
+/** IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(R)) */
+function kbMinAPencapaian(a0, t0) {
+  const a = parseFloat(a0);
+  const t = parseFloat(t0);
+  if (!Number.isFinite(a) || !Number.isFinite(t)) return 0;
+  if (a === 0) {
+    if (t > 0) return 200;
+    if (t === 0) return 100;
+    return 0;
+  }
+  if (t === 0) return 0;
+  return (1 + (t - a) / Math.abs(a)) * 100;
+}
 /** Samakan skala % bila R/T tercampur rasio (0,95) vs persen (95). Hanya jika rasio ekstrem. */
 function kbNormMaxPctPair(actual, target) {
   let a = parseFloat(actual);
@@ -138,7 +155,8 @@ function kbMaxAPencapaian(a0, t0) {
  * Pencapaian % sesuai polaritas:
  * - Maximize A (flag): IF(T=0,…, MAX(0%,1+(R−T)/ABS(T)))
  * - Maximize B/C: (Realisasi ÷ Target) × 100%
- * - Minimize: (Target ÷ Realisasi) × 100%
+ * - Minimize A: IF(R=0, …, 1+(T−R)/ABS(R))
+ * - Minimize B: (Target ÷ Realisasi) × 100%
  * - Minimize C / stabilize: ROUND(Realisasi − Target, 2) %
  */
 function b(t, i, l = 'maximize', s = {}) {
@@ -153,6 +171,9 @@ function b(t, i, l = 'maximize', s = {}) {
     // Minimize C: ROUND(Realisasi − Target, 2) %
     return Math.round((a - e) * 100) / 100;
   }
+
+  // Minimize A: IF(R=0, IF(T>0,200%, IF(T=0,100%,0%)), 1+(T−R)/ABS(R))
+  if (kbIsMinimizeA(l)) return kbMinAPencapaian(a, e);
 
   if (e === 0 && a === 0) {
     if (n === 'minimize' || n === 'faster') return 100;

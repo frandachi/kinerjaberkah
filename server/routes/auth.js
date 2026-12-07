@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const authenticateToken = require('../middleware/auth');
+const { blacklistToken } = require('../middleware/auth');
 const { loginLimiter, captchaLimiter } = require('../middleware/rate-limiter');
 const { auditMiddleware, logActivity } = require('../middleware/audit');
 const { verifyTOTP, isTotpEnabled, sanitizeUser, generateSecret, otpauthURL, qrDataUrl } = require('../lib/totp');
@@ -353,6 +354,11 @@ router.get('/me', authenticateToken, async (req, res) => {
 });
 
 router.post('/logout', authenticateToken, auditMiddleware('LOGOUT'), (req, res) => {
+  const authHeader = req.headers['authorization'] || '';
+  const token = authHeader.split(' ')[1];
+  if (token) {
+    blacklistToken(token); // revokasi sampai token kedaluwarsa
+  }
   res.json({ message: 'Logout berhasil' });
 });
 

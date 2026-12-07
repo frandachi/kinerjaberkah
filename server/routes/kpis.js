@@ -5,7 +5,7 @@ const authorizeRole = require('../middleware/authorize');
 const { auditMiddleware, logActivity } = require('../middleware/audit');
 const { getGapSummary, getGapList, inferLevelUnit } = require('../lib/kpi-gap-utils');
 const { buildKpiRecords, getTemplateKpis } = require('../lib/kpi-template-engine');
-const { computeKpiYtdScores, computeYtdActual, normalizeUnit, predikatFromSkor, predikatFromPencapaian } = require('../lib/kpi-scoring');
+const { computeKpiYtdScores, computeYtdActual, normalizeUnit, predikatFromSkor, predikatFromPencapaian, round2 } = require('../lib/kpi-scoring');
 const { buildJabatanUnitScope } = require('../lib/kpi-scope');
 const {
   mergeMonthlyDataRespectingLock,
@@ -341,9 +341,9 @@ function computeBankSummaryStats(kpis) {
     }
   });
 
-  const pencapaianTotal = scoredWeight > 0 ? weightedPencapaian / scoredWeight : 0;
+  const pencapaianTotal = round2(scoredWeight > 0 ? weightedPencapaian / scoredWeight : 0);
   const kpiTotal = kpis.length;
-  const skorAkhir = sumWeight > 0 ? (sumHasil / sumWeight) * 100 : 0;
+  const skorAkhir = round2(sumWeight > 0 ? (sumHasil / sumWeight) * 100 : 0);
   const predikatSkor = predikatFromSkor(skorAkhir);
 
   return {
@@ -351,7 +351,7 @@ function computeBankSummaryStats(kpis) {
     pencapaianTotal,
     kpiTercapai,
     kpiTotal,
-    kpiTercapaiPersen: scoredCount > 0 ? (kpiTercapai / scoredCount) * 100 : 0,
+    kpiTercapaiPersen: scoredCount > 0 ? round2((kpiTercapai / scoredCount) * 100) : 0,
     klasifikasi: predikatFromPencapaian(pencapaianTotal, scoredCount > 0),
     scoredCount,
     coveragePersen: kpiTotal > 0 ? Math.round((scoredCount / kpiTotal) * 100) : 0,
@@ -716,7 +716,7 @@ router.get('/units', authenticateToken, async (req, res) => {
     );
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private, max-age=0');
     res.setHeader('Pragma', 'no-cache');
-    res.json(rows.map((r) => r.unit_name).filter(Boolean));
+    res.json(rows.map((r) => r.unit_name).filter((u) => u && /[A-Za-z0-9]/.test(u)));
   } catch (error) {
     console.error('KPI units error:', error.message);
     res.status(500).json({ message: 'Gagal memuat daftar unit' });
@@ -742,28 +742,43 @@ router.get('/weight-summary', authenticateToken, async (req, res) => {
       params.push(`%${search}%`);
     }
     const [rows] = await db.query(
-      `SELECT perspective,
+      `SELECT unit_name, jabatan, perspective,
         ROUND(SUM(COALESCE(weight,0)), 1) AS total_weight,
         COUNT(*) AS kpi_count
        FROM kpis
        WHERE ${where.join(' AND ')}
-       GROUP BY perspective`,
+       GROUP BY unit_name, jabatan, perspective`,
       params
     );
-    const [[tot]] = await db.query(
-      `SELECT ROUND(SUM(COALESCE(weight,0)), 1) AS total_weight, COUNT(*) AS kpi_count
-       FROM kpis WHERE ${where.join(' AND ')}`,
-      params
-    );
+    // Bobot 100% berlaku per jabatan/pegawai, bukan total seluruh unit.
+    // Ringkas sebagai rata-rata per (unit, jabatan) agar angkanya tidak membengkak.
+    const groupTotals = new Map();
+    const perspTotals = new Map();
+    let totalKpi = 0;
+    for (const r of rows) {
+      const weight = Number(r.total_weight) || 0;
+      const groupKey = `${r.unit_name || ''}|${r.jabatan || ''}`;
+      groupTotals.set(groupKey, (groupTotals.get(groupKey) || 0) + weight);
+      const p = perspTotals.get(r.perspective) || { sum: 0, count: 0 };
+      p.sum += weight;
+      p.count += Number(r.kpi_count) || 0;
+      perspTotals.set(r.perspective, p);
+      totalKpi += Number(r.kpi_count) || 0;
+    }
+    const groupCount = groupTotals.size || 1;
+    const totalBobot = Math.round(
+      ([...groupTotals.values()].reduce((a, b) => a + b, 0) / groupCount) * 10
+    ) / 10;
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private, max-age=0');
     res.setHeader('Pragma', 'no-cache');
     res.json({
-      totalBobot: Number(tot?.total_weight) || 0,
-      count: Number(tot?.kpi_count) || 0,
-      byPersp: rows.map((r) => ({
-        key: r.perspective,
-        value: Number(r.total_weight) || 0,
-        count: Number(r.kpi_count) || 0,
+      totalBobot,
+      count: totalKpi,
+      groups: groupTotals.size,
+      byPersp: [...perspTotals.entries()].map(([key, v]) => ({
+        key,
+        value: Math.round((v.sum / groupCount) * 10) / 10,
+        count: v.count,
       })),
     });
   } catch (error) {
@@ -1990,10 +2005,30 @@ async function updateCatalogGroup(req, existing, kpi) {
   const str = (v) => String(v ?? '').trim();
   const PARENT_SUFFIX = /\n?\(KPI Induk:.*?\)\s*$/s;
   const plainDesc = (v) => str(v).replace(PARENT_SUFFIX, '').trim();
+  // Polaritas yang DITAMPILKAN katalog berasal dari master_kpis (lihat GET /catalog),
+  // bukan dari baris anak. Bandingkan dengan nilai master, agar perubahan yang
+  // kebetulan sama dengan nilai baris anak (drift historis) tetap tersinkron ke master.
+  // Tanpa ini, memilih ulang nilai yang diinginkan terlihat "berhasil" tapi master
+  // tidak berubah sehingga UI kembali menampilkan nilai lama.
+  const groupCodes = [...new Set(rows
+    .map((r) => String(r.kpi_code || r.parent_kpi_id || '').trim().toUpperCase())
+    .filter(Boolean))];
+  let displayedPolarity = base.polarity;
+  if (groupCodes.length) {
+    const [masters] = await db.query(
+      'SELECT code, polarity FROM master_kpis WHERE code IN (?)',
+      [groupCodes]
+    );
+    const masterPolByCode = new Map(
+      masters.map((m) => [String(m.code || '').trim().toUpperCase(), m.polarity])
+    );
+    const chosen = groupCodes.map((c) => masterPolByCode.get(c)).find((p) => p != null && p !== '');
+    if (chosen != null) displayedPolarity = chosen;
+  }
   const changes = {};
   if (str(kpi.name) !== str(base.name)) changes.name = kpi.name;
   if (str(kpi.perspective) !== str(base.perspective)) changes.perspective = kpi.perspective;
-  if ((str(kpi.polarity) || 'maximize') !== (str(base.polarity) || 'maximize')) changes.polarity = kpi.polarity || 'maximize';
+  if ((str(kpi.polarity) || 'maximize') !== (str(displayedPolarity) || 'maximize')) changes.polarity = kpi.polarity || 'maximize';
   if (str(kpi.unit) !== str(base.unit)) changes.unit = str(kpi.unit) || normalizeUnit(kpi.unit);
   for (const f of ['formula', 'objective']) {
     if (str(kpi[f]) !== str(base[f])) changes[f] = str(kpi[f]) || null;
