@@ -3,7 +3,7 @@ const db = require('../db');
 const authenticateToken = require('../middleware/auth');
 const authorizeRole = require('../middleware/authorize');
 const { auditMiddleware, logActivity } = require('../middleware/audit');
-const { getGapSummary, getGapList, inferLevelUnit } = require('../lib/kpi-gap-utils');
+const { getGapSummary, getGapList, inferLevelUnit, inferUnitTypeFromName } = require('../lib/kpi-gap-utils');
 const { buildKpiRecords, getTemplateKpis } = require('../lib/kpi-template-engine');
 const { computeKpiYtdScores, computeYtdActual, normalizeUnit, predikatFromSkor, predikatFromPencapaian, round2 } = require('../lib/kpi-scoring');
 const { buildJabatanUnitScope } = require('../lib/kpi-scope');
@@ -146,11 +146,19 @@ function normalizeKpiWritePayload(kpi) {
   // Pastikan label/kode bisa dipetakan; jangan collapse "Peringkat"→percentage.
   if (!normalizeUnit(unitRaw)) out.unit = 'percentage';
   out.perspective = String(out.perspective || '').trim();
-  const unitType = String(out.unit_type || 'pegawai');
-  out.unit_type = unitType;
+  const rawUnitType = String(out.unit_type || '').trim().toLowerCase();
+  // Koreksi tipe unit dari nama unit sebenarnya. Form lama kadang mengirim
+  // "divisi" untuk unit HQ lain (UKK/Unit/Departemen/Project) sehingga baris
+  // tidak masuk scorecard unit yang tepat. Baris pegawai/master tidak diubah,
+  // dan payload tanpa unit_type tetap memakai default lama.
+  if (out.unit_name && rawUnitType && rawUnitType !== 'pegawai' && rawUnitType !== 'individu' && rawUnitType !== 'master') {
+    out.unit_type = inferUnitTypeFromName(out.unit_name, rawUnitType);
+  } else {
+    out.unit_type = rawUnitType || 'pegawai';
+  }
   let jabatan = String(out.jabatan || '').trim();
   if (!jabatan) {
-    jabatan = unitType === 'pegawai' ? '' : (out.unit_name || '-');
+    jabatan = out.unit_type === 'pegawai' ? '' : (out.unit_name || '-');
   }
   out.jabatan = jabatan;
   const manualParent = String(out.parent_kpi_manual || '').trim();
@@ -235,6 +243,34 @@ async function assertUniqueKpiName(dbConn, { name, unit_name, jabatan, excludeId
   if (dup) {
     const err = new Error(
       `Nama KPI "${name}" sudah ada untuk jabatan "${jabatan}" di unit "${unit_name}". Gunakan nama lain.`
+    );
+    err.status = 409;
+    throw err;
+  }
+}
+
+/** Cek nama KPI unik per unit untuk baris struktural (bukan pegawai/master):
+ *  nama yang sama di unit yang sama tidak boleh ditambah lagi walau jabatan/
+ *  unit_type sebelumnya berbeda — cegah dobel seperti "Denda dan Sanksi dari
+ *  Regulator" di UKK APU yang tersimpan 2x dengan jabatan berbeda. */
+async function assertUniqueStructuralKpiName(dbConn, { name, unit_name, unit_type = null, excludeId = null }) {
+  const typeKey = String(unit_type || '').trim().toLowerCase();
+  if (!typeKey || typeKey === 'pegawai' || typeKey === 'individu' || typeKey === 'master') return;
+  const key = normalizeKpiNameKey(name);
+  if (!key || !unit_name) return;
+  const [rows] = await dbConn.query(
+    `SELECT id, name, unit_type, jabatan FROM kpis
+     WHERE unit_name = ?
+       AND COALESCE(unit_type, 'pegawai') NOT IN ('pegawai', 'individu', 'master')`,
+    [unit_name]
+  );
+  const exclude = excludeId != null ? String(excludeId) : null;
+  const dup = rows.find(
+    (r) => normalizeKpiNameKey(r.name) === key && (!exclude || String(r.id) !== exclude)
+  );
+  if (dup) {
+    const err = new Error(
+      `Nama KPI "${name}" sudah ada di unit "${unit_name}". Tambah KPI dibatalkan agar tidak dobel — gunakan Edit KPI yang sudah ada.`
     );
     err.status = 409;
     throw err;
@@ -1058,6 +1094,11 @@ router.post('/', authenticateToken, authorizeRole('superadmin', 'admin', 'user')
       name: kpi.name,
       unit_name: kpi.unit_name,
       jabatan: kpi.jabatan,
+      unit_type: kpi.unit_type || 'pegawai',
+    });
+    await assertUniqueStructuralKpiName(db, {
+      name: kpi.name,
+      unit_name: kpi.unit_name,
       unit_type: kpi.unit_type || 'pegawai',
     });
 
@@ -2298,6 +2339,12 @@ router.put('/:id', authenticateToken, authorizeRole('superadmin', 'admin', 'user
         name: kpi.name,
         unit_name: kpi.unit_name,
         jabatan: kpi.jabatan,
+        excludeId: id,
+        unit_type: nextType,
+      });
+      await assertUniqueStructuralKpiName(db, {
+        name: kpi.name,
+        unit_name: kpi.unit_name,
         excludeId: id,
         unit_type: nextType,
       });

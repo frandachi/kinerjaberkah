@@ -10,6 +10,28 @@ function inferLevelUnit(unitName) {
   return 'divisi';
 }
 
+/**
+ * Infer unit_type (level organisasi) dari nama unit.
+ * Dipakai agar baris KPI tidak tersimpan dengan tipe generik "divisi" padahal
+ * unit_name sebenarnya UKK/Unit/Departemen/Project — kasus yang membuat KPI
+ * tidak muncul di scorecard UKK karena filter unit_type.
+ * Hanya untuk baris struktural; jangan dipakai untuk baris "pegawai"/"master".
+ */
+function inferUnitTypeFromName(unitName, fallback = 'divisi') {
+  const fb = String(fallback || '').trim().toLowerCase() || 'divisi';
+  const name = String(unitName || '').trim().toUpperCase();
+  if (!name) return fb === 'kck' ? 'kc' : fb;
+  if (/^UKK\b/.test(name)) return 'ukk';
+  if (/^DEPARTEMEN\b/.test(name) || /^BIDANG\b/.test(name)) return 'departemen';
+  if (/^PROJECT\b/.test(name) || /^PROYEK\b/.test(name)) return 'project';
+  if (/^UNIT\b/.test(name)) return 'unit';
+  if (/^DIVISI\b/.test(name) || /^SEKRETARIAT\b/.test(name)) return 'divisi';
+  if (/^DIREKTUR|^DIREKSI|^CORPORATE/.test(name)) return 'corporate';
+  if (name.includes('CABANG PEMBANTU') || name.includes('CAPEM') || /^KANTOR KAS\b/.test(name) || /^KK\b/.test(name)) return 'kcp';
+  if (name.startsWith('CABANG ') || name.includes('KANTOR CABANG') || name.includes('CABANG SYARIAH') || name.includes('KOORDINATOR') || name.includes('KORDINATOR')) return 'kc';
+  return fb === 'kck' ? 'kc' : fb;
+}
+
 async function getGapSummary(db) {
   const [noKpiRows] = await db.query(`
     SELECT level_unit, COUNT(*) AS count, SUM(jumlah_pegawai) AS pegawai
@@ -182,4 +204,4 @@ async function getGapList(db, { type = 'no_kpi', level = 'all', search = '' } = 
   }));
 }
 
-module.exports = { inferLevelUnit, getGapSummary, getGapList, LEVEL_ORDER };
+module.exports = { inferLevelUnit, inferUnitTypeFromName, getGapSummary, getGapList, LEVEL_ORDER };
