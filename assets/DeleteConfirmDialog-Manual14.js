@@ -55,20 +55,19 @@ function normalizeUnitType(ut){
 }
 function zdUnit(name,tipe){
   if(!tipe||tipe==="all"||tipe==="pegawai")return!0;
-  const e=String(name||"").toLowerCase();
   const ut=normalizeUnitType(tipe);
-  const r={
-    corporate:()=>e.includes("direktur")||e.includes("corporate")||e.includes("direksi"),
-    divisi:()=>e.includes("divisi")||e.includes("sekretariat"),
-    departemen:()=>e.includes("departemen"),
-    ukk:()=>e.includes("ukk"),
-    unit:()=>e.startsWith("unit"),
-    kck:()=>e.includes("cabang utama")||e.includes("cabang koordinator")||e.includes("kck ")||e.includes("kordinator")||e.includes("koordinator")||(e.includes("utama")&&e.includes("cabang")),
-    kc:()=>e.includes("cabang")&&!e.includes("koordinator")&&!e.includes("kordinator")&&!e.includes("utama")&&!e.includes("pembantu")&&!e.includes("capem")&&!e.includes("kck"),
-    kcp:()=>e.includes("cabang pembantu")||e.includes("capem")||e.includes("kcp ")
-  };
-  const fn=r[ut];
-  return fn?fn():!0;
+  const key=unitDedupKey(name);
+  if(!key)return!1;
+  let lvl="";
+  try{lvl=String(R(name)||"").trim().toLowerCase()}catch(e){lvl=""}
+  // Samakan klasifikasi dengan halaman KPI Unit (inferLevelUnit):
+  // Cabang Utama/koordinator = kc, dan seluruh unit HQ masuk daftar Divisi.
+  if(ut==="corporate")return lvl==="corporate";
+  if(ut==="divisi")return lvl==="divisi"||lvl==="project"||(O||[]).some(n=>unitDedupKey(n)===key);
+  if(ut==="departemen"||ut==="ukk"||ut==="unit"||ut==="project")return lvl===ut;
+  if(ut==="kck"||ut==="kc")return lvl==="kc";
+  if(ut==="kcp")return lvl==="kcp";
+  return!0;
 }
 function loadCustomUnits(){
   try{const d=JSON.parse(localStorage.getItem("kb_custom_units")||"[]");return Array.isArray(d)?d:[]}catch{return[]}
@@ -146,14 +145,8 @@ function unitNameItems(unitType,direksi,hqList,cabangList,extraNames){
     const cur=exact.get(key);
     if(unitNameScore(name)>unitNameScore(cur))exact.set(key,name);
   }
-  // Fuzzy pass: gabungkan typo sisa (Pelindungan vs Perlindungan, dll.)
-  const ranked=[...exact.values()].sort((a,b)=>unitNameScore(b)-unitNameScore(a)||b.length-a.length||a.localeCompare(b,"id"));
-  const merged=[];
-  for(const name of ranked){
-    const hit=merged.find(x=>isNearDuplicate(x,name));
-    if(!hit){merged.push(name);continue}
-    // sudah ada versi lebih baik (ranked desc)
-  }
+  // Tanpa fuzzy-merge: unit berbeda yang namanya mirip (mis. Lahusa/Kolang) tetap tampil.
+  const merged=[...exact.values()];
   const filtered=merged.filter(n=>zdUnit(n,unitType)).sort((a,b)=>a.localeCompare(b,"id"));
   const kodeMap=new Map;
   for(const e of cabangList||[]){
