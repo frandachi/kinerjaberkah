@@ -270,7 +270,7 @@ function monthPctOrZero(kpi,month){
     target=Number.isFinite(ann)?ann:0;
   }
   const pol=kbPolForScore(kpi)||kpi.polarity;
-  const pct=monthAch(actual,target,pol);
+  const pct=monthAch(actual,target,pol,lt(kpi.unit));
   return Number.isFinite(pct)?Math.round(pct*100)/100:null;
 }
 function monthSkorOf(kpi,pct){

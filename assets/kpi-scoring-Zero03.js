@@ -61,7 +61,7 @@ function S(n,t,r){
 }
 function w(n,t){if(!t||typeof t!="object")return 0;const r=N(t);return r.length===0?0:d(n)?l(t,r):g(t,r)}
 function U(n,t){const r=parseFloat(n==null?void 0:n[t]);return Number.isNaN(r)?null:r}
-function W(n,t,r="maximize"){return p(n,t,r)}
+function W(n,t,r="maximize",unitType){return p(n,t,r,{unitType:unitType||""})}
 function monthT(t,a,annual,c){
   if(P(t,a)){
     const i=parseFloat(t[a]);
