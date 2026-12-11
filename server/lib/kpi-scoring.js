@@ -136,8 +136,8 @@ function isAnnualZeroZero(kpi, actualNum) {
   return !Number.isFinite(a) || a === 0;
 }
 
-function computePencapaianPercent(actual, target, polarity = 'maximize') {
-  return computePencapaianByPolarity(actual, target, polarity);
+function computePencapaianPercent(actual, target, polarity = 'maximize', unitType = '') {
+  return computePencapaianByPolarity(actual, target, polarity, { unitType });
 }
 
 /** Parse target numerik; dukung label seperti "Indeks 3". */
@@ -195,10 +195,10 @@ function computePencapaianTotal(monthlyData, monthlyTarget, unitType, polarity =
     const targetMonths = new Set(filledMonths(monthlyTarget));
     const matched = dataMonths.filter((m) => targetMonths.has(m));
     if (matched.length) {
-      return computePencapaianByPolarity(sumMonths(monthlyData, matched), sumMonths(monthlyTarget, matched), polarity);
+      return computePencapaianByPolarity(sumMonths(monthlyData, matched), sumMonths(monthlyTarget, matched), polarity, { unitType });
     }
     const annual = parseFloat(annualTarget);
-    return computePencapaianByPolarity(sumMonths(monthlyData, dataMonths), Number.isNaN(annual) ? 0 : annual, polarity);
+    return computePencapaianByPolarity(sumMonths(monthlyData, dataMonths), Number.isNaN(annual) ? 0 : annual, polarity, { unitType });
   }
   let sum = 0;
   let count = 0;
@@ -208,7 +208,7 @@ function computePencapaianTotal(monthlyData, monthlyTarget, unitType, polarity =
     const actual = parseFloat(raw);
     if (Number.isNaN(actual)) return;
     const target = monthTargetValue(monthlyTarget, m, annualTarget);
-    sum += computePencapaianByPolarity(actual, target, polarity);
+    sum += computePencapaianByPolarity(actual, target, polarity, { unitType });
     count += 1;
   });
   // YTD (%) = ROUND(Σ pencapaian / bulan_berjalan, 2)
@@ -467,7 +467,7 @@ function computePencapaianForMonth(actual, target, kpi, polarity) {
     const ach = Math.max(0, 1 + (a - t) / Math.abs(t));
     return Math.round(ach * 100 * 10000) / 10000; // % (Excel ROUND(...,4) pada rasio)
   }
-  return computePencapaianByPolarity(a, t, polarity);
+  return computePencapaianByPolarity(a, t, polarity, { unitType: normalizeUnit(kpi && kpi.unit) });
 }
 
 function averageMonthlyScores(kpi, monthlyData, monthlyTarget) {

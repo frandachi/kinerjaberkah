@@ -87,11 +87,16 @@ function isMinimizeA(polarity) {
 /**
  * Samakan skala % bila Realisasi/Target tercampur rasio (0,95) vs persen (95/100).
  * Hanya saat rasio mentah ekstrem (>300% atau <5%) agar angka wajar tidak diubah.
+ * Hanya untuk satuan percentage: satuan number/currency/score (mis. target
+ * jumlah temuan 1/bulan, realisasi 13) adalah hitungan mentah — menafsirkannya
+ * sebagai rasio membuat 13/1 terbaca 13% (kasus KPI-IBP-247 Okt/Nov).
+ * Tanpa unitType (pemanggil lama) perilaku lama dipertahankan.
  */
-function normalizeMaximizePercentPair(actual, target) {
+function normalizeMaximizePercentPair(actual, target, unitType) {
   let a = parseFloat(actual);
   let t = parseFloat(target);
   if (!Number.isFinite(a) || !Number.isFinite(t) || t === 0) return { a, t };
+  if (unitType && String(unitType).trim().toLowerCase() !== 'percentage') return { a, t };
   const ratio = a / t;
   if (!(ratio > 3 || ratio < 0.05)) return { a, t };
   // Realisasi masih rasio, target sudah persen
@@ -105,8 +110,8 @@ function normalizeMaximizePercentPair(actual, target) {
  * Maximize A penuh (hasil dalam % untuk band skor):
  * IF(T=0, IF(R>0,200, IF(R=0,100,0)), MAX(0, 1+(R−T)/ABS(T))*100)
  */
-function maximizeAPencapaian(actual, target) {
-  const norm = normalizeMaximizePercentPair(actual, target);
+function maximizeAPencapaian(actual, target, unitType) {
+  const norm = normalizeMaximizePercentPair(actual, target, unitType);
   const a = norm.a;
   const t = norm.t;
   if (!Number.isFinite(a) || !Number.isFinite(t)) return 0;
@@ -153,6 +158,7 @@ function computePencapaianByPolarity(actual, target, polarity = 'maximize', opti
   const mode = normalizePolarity(polarity);
   const lowerRatio = options.lowerRatio ?? 0.9;
   const upperRatio = options.upperRatio ?? 1.1;
+  const unitType = options.unitType || options.unit || '';
 
   // Minimize C / stabilize: ROUND(Realisasi − Target, 2) %
   if (mode === 'stabilize') {
@@ -170,7 +176,7 @@ function computePencapaianByPolarity(actual, target, polarity = 'maximize', opti
   // - Maximize B/C / flag off: 0%
   if (t === 0 && a === 0) {
     if (mode === 'minimize' || mode === 'faster') return 100;
-    if (MAXIMIZE_A_ZERO_TARGET_SPECIAL && isMaximizeA(polarity)) return maximizeAPencapaian(a, t);
+    if (MAXIMIZE_A_ZERO_TARGET_SPECIAL && isMaximizeA(polarity)) return maximizeAPencapaian(a, t, unitType);
     return 0;
   }
 
@@ -191,12 +197,12 @@ function computePencapaianByPolarity(actual, target, polarity = 'maximize', opti
 
   // Maximize A (flag aktif): rumus Excel penuh
   if (MAXIMIZE_A_ZERO_TARGET_SPECIAL && isMaximizeA(polarity)) {
-    return maximizeAPencapaian(a, t);
+    return maximizeAPencapaian(a, t, unitType);
   }
 
   // Maximize B / C / flag off: Realisasi / Target × 100%
   if (t === 0) return 0;
-  const norm = normalizeMaximizePercentPair(a, t);
+  const norm = normalizeMaximizePercentPair(a, t, unitType);
   if (!Number.isFinite(norm.a) || !Number.isFinite(norm.t) || norm.t === 0) return 0;
   return (norm.a / norm.t) * 100;
 }

@@ -72,7 +72,7 @@ function monthT(t,a,annual,c){
   if(!Number.isNaN(c))return c;
   return 0;
 }
-function J(n,t,r="maximize",annual){
+function J(n,t,r="maximize",annual,unitType){
   const e=A(r);
   let u=0,s=0;
   const c=F("percentage",t);
@@ -81,7 +81,7 @@ function J(n,t,r="maximize",annual){
     const o=parseFloat(n[a]);
     if(Number.isNaN(o))return;
     const i=monthT(t,a,annual,c);
-    u+=p(o,i,e);s+=1;
+    u+=p(o,i,e,{unitType:unitType||""});s+=1;
   });
   return s>0?u/s:0;
 }
@@ -91,11 +91,11 @@ function V(n,t,r,e="maximize",annual){
     const o=N(n);
     if(o.length===0)return 0;
     const i=o.filter(b=>P(t,b));
-    if(i.length>0)return p(l(n,i),l(t,i),u);
+    if(i.length>0)return p(l(n,i),l(t,i),u,{unitType:r});
     const y=parseFloat(annual);
-    return p(l(n,o),Number.isNaN(y)?0:y,u);
+    return p(l(n,o),Number.isNaN(y)?0:y,u,{unitType:r});
   }
-  if(N(n).length>0)return J(n,t,u,annual);
+  if(N(n).length>0)return J(n,t,u,annual,r);
   return 0;
 }
 // Skala B (Maximize indeks/skor, Minimize, Faster): 3 baru tercapai di 100–<110%.
@@ -124,8 +124,8 @@ function kbIsTemuanTindakLanjutMaxB(name){const n=String(name||"");if(/penurunan
 function kbPolForScore(n){const raw=String(n.polarity||"").trim().toLowerCase();const name=String(n.name||"");const code=String(n.kpi_code||n.parent_kpi_id||n.id||"").trim().toUpperCase();const hasExplicit=/^(maximize_[abc]|minimize_[abcd]|faster|range|stabilize)$/.test(raw);if(code==="KPI-CUS-42"||code==="KPI-CUS-04"||(/pembiayaan\s*syariah/i.test(name)&&/dblm/i.test(name)))return"maximize_a";if(code==="KPI-IBP-10"||code==="KPI-IBP-25"||kbIsTemuanTindakLanjutMaxB(name))return"maximize_b";if(/\bnpl\b|\bnpf\b/i.test(name)&&/gross/i.test(name))return"minimize_c";if(/culture|integrity/i.test(name))return"maximize_c";if(hasExplicit)return raw;if(/efisiensi\s*biaya/i.test(name)||(/biaya\s*atk/i.test(name)&&/listrik|bbm/i.test(name))){if(raw===""||raw==="maximize"||raw==="minimize")return"minimize_a"}if(raw==="minimize_d")return"minimize_d";const kbT=parseFloat(String((n&&n.target)??"").replace(",","."));if(/denda|kerugian/i.test(name)&&/regulator|ojk|\bbi\b|dps|fraud|kepatuhan|pelanggaran|operasional|syariah|laporan/i.test(name)&&kbT===0)return"minimize_d";if((raw===""||raw==="maximize")&&/temuan/i.test(name)&&!/penurunan\s*jumlah|jumlah\s*temuan\s+(dan|terkait)/i.test(name))return"maximize_b";if((raw===""||raw==="minimize")&&/\bnpl\b|\bnpf\b/i.test(name))return"minimize_c";if((raw===""||raw==="minimize")&&/cost\s*of\s*fund/i.test(name))return"minimize_a";if((raw===""||raw==="maximize")&&/kol\.?\s*1|col\.?\s*1/i.test(name))return"maximize_a";return n.polarity}
 function kbStabFromDiff(diff,sampleMag,pol){const x=parseFloat(diff);let[mid,high]=kbStabCuts(pol);if(!Number.isFinite(x))return 0;if(x<-1e-9)return 5;if(Math.abs(x)<=1e-9)return 4;if(x<=mid)return 3;if(x<=high)return 2;return 1}
 function kbIsPertumbuhanOs(n){return/pertumbuhan\s*o\s*\/\s*s/i.test(String(n&&n.name||""))}
-function kbPencapaianMonth(o,tg,n,pol){const a=parseFloat(o),t=parseFloat(tg);if(Number.isNaN(a)||Number.isNaN(t))return 0;if(kbIsPertumbuhanOs(n)&&t!==0){const ach=Math.max(0,1+(a-t)/Math.abs(t));return Math.round(ach*100*10000)/10000}return p(a,t,pol)}
-function kbAvgMonths(n,data,targets,unit){const pol=kbPolForScore(n);const weight=parseFloat(n.weight)||0;const row={...n,polarity:pol};const stab=kbIsStab(row);let series={divA:false,divT:false};if(stab){const probe=[];f.forEach(a=>{if(!kbMonthClosed(a))return;if(!P(data,a))return;const o=parseFloat(data[a]);if(Number.isNaN(o))return;probe.push({a:o,t:monthT(targets,a,n.target,F("percentage",targets))})});series=kbDetectStabSeries(probe,row)}const rows=[];f.forEach(a=>{if(!kbMonthClosed(a))return;if(!P(data,a))return;const o=parseFloat(data[a]);if(Number.isNaN(o))return;const tg=monthT(targets,a,n.target,F("percentage",targets));let pencapaian,indeks;if(stab){const sc=kbApplySeries(o,tg,series);const pair=kbNormStabPair(sc.a,sc.t,row);pencapaian=p(pair.a,pair.t,"stabilize");indeks=kbStabX(pair.a,pair.t,pol)}else{pencapaian=kbPencapaianMonth(o,tg,row,pol);indeks=kbIndeks(pencapaian,pol,unit,n.perspective)}indeks=Math.round(Number(indeks)||0);if(indeks<0)indeks=0;if(indeks>5)indeks=5;rows.push({pencapaian,indeks})});if(!rows.length)return null;const c=rows.length;const pencapaian=kbRound2(rows.reduce((s,r)=>s+r.pencapaian,0)/c);const indeks=kbRound2(rows.reduce((s,r)=>s+r.indeks,0)/c);const hasil=E(weight,indeks,1);return{indeks,pencapaian,count:c,hasil}}
+function kbPencapaianMonth(o,tg,n,pol,unitType){const a=parseFloat(o),t=parseFloat(tg);if(Number.isNaN(a)||Number.isNaN(t))return 0;if(kbIsPertumbuhanOs(n)&&t!==0){const ach=Math.max(0,1+(a-t)/Math.abs(t));return Math.round(ach*100*10000)/10000}return p(a,t,pol,{unitType:unitType||""})}
+function kbAvgMonths(n,data,targets,unit){const pol=kbPolForScore(n);const weight=parseFloat(n.weight)||0;const row={...n,polarity:pol};const stab=kbIsStab(row);let series={divA:false,divT:false};if(stab){const probe=[];f.forEach(a=>{if(!kbMonthClosed(a))return;if(!P(data,a))return;const o=parseFloat(data[a]);if(Number.isNaN(o))return;probe.push({a:o,t:monthT(targets,a,n.target,F("percentage",targets))})});series=kbDetectStabSeries(probe,row)}const rows=[];f.forEach(a=>{if(!kbMonthClosed(a))return;if(!P(data,a))return;const o=parseFloat(data[a]);if(Number.isNaN(o))return;const tg=monthT(targets,a,n.target,F("percentage",targets));let pencapaian,indeks;if(stab){const sc=kbApplySeries(o,tg,series);const pair=kbNormStabPair(sc.a,sc.t,row);pencapaian=p(pair.a,pair.t,"stabilize");indeks=kbStabX(pair.a,pair.t,pol)}else{pencapaian=kbPencapaianMonth(o,tg,row,pol,unit);indeks=kbIndeks(pencapaian,pol,unit,n.perspective)}indeks=Math.round(Number(indeks)||0);if(indeks<0)indeks=0;if(indeks>5)indeks=5;rows.push({pencapaian,indeks})});if(!rows.length)return null;const c=rows.length;const pencapaian=kbRound2(rows.reduce((s,r)=>s+r.pencapaian,0)/c);const indeks=kbRound2(rows.reduce((s,r)=>s+r.indeks,0)/c);const hasil=E(weight,indeks,1);return{indeks,pencapaian,count:c,hasil}}
 function kbIsStab(n){const raw=String(n.polarity||"").trim().toLowerCase();if(raw==="stabilize"||raw==="minimize_c"||raw==="minimize_d"||A(n.polarity)==="stabilize")return true;return /npl/i.test(String(n.name||""))&&(raw===""||raw==="maximize"||raw==="minimize")}
 function R(n,t,opts){
   const r=parseFloat(n.weight)||0,e=n.monthly_target||{};

@@ -129,11 +129,12 @@ function kbMinAPencapaian(a0, t0) {
   if (t === 0) return 0;
   return (1 + (t - a) / Math.abs(a)) * 100;
 }
-/** Samakan skala % bila R/T tercampur rasio (0,95) vs persen (95). Hanya jika rasio ekstrem. */
-function kbNormMaxPctPair(actual, target) {
+/** Samakan skala % bila R/T tercampur rasio (0,95) vs persen (95). Hanya jika rasio ekstrem. Hanya satuan percentage — number/currency/score hitungan mentah (mis. Jumlah Temuan 13/1 tidak boleh jadi 13%). Tanpa unitType: perilaku lama. */
+function kbNormMaxPctPair(actual, target, unitType) {
   let a = parseFloat(actual);
   let t = parseFloat(target);
   if (!Number.isFinite(a) || !Number.isFinite(t) || t === 0) return { a, t };
+  if (unitType && String(unitType).trim().toLowerCase() !== 'percentage') return { a, t };
   const ratio = a / t;
   if (!(ratio > 3 || ratio < 0.05)) return { a, t };
   if (a > 0 && a <= 1.5 && Math.abs(t) >= 10) return { a: a * 100, t };
@@ -141,8 +142,8 @@ function kbNormMaxPctPair(actual, target) {
   return { a, t };
 }
 /** IF(T=0, IF(R>0,200, IF(R=0,100,0)), MAX(0,1+(R−T)/ABS(T))*100) */
-function kbMaxAPencapaian(a0, t0) {
-  const { a, t } = kbNormMaxPctPair(a0, t0);
+function kbMaxAPencapaian(a0, t0, unitType) {
+  const { a, t } = kbNormMaxPctPair(a0, t0, unitType);
   if (t === 0) {
     if (a > 0) return 200;
     if (a === 0) return 100;
@@ -166,6 +167,7 @@ function b(t, i, l = 'maximize', s = {}) {
   const n = c(l);
   const m = s.lowerRatio ?? 0.9;
   const u = s.upperRatio ?? 1.1;
+  const unitType = s.unitType || s.unit || '';
 
   if (n === 'stabilize') {
     // Minimize C: ROUND(Realisasi − Target, 2) %
@@ -177,7 +179,7 @@ function b(t, i, l = 'maximize', s = {}) {
 
   if (e === 0 && a === 0) {
     if (n === 'minimize' || n === 'faster') return 100;
-    if (KB_MAX_A_ZERO_TARGET_SPECIAL && kbIsMaximizeA(l)) return kbMaxAPencapaian(a, e);
+    if (KB_MAX_A_ZERO_TARGET_SPECIAL && kbIsMaximizeA(l)) return kbMaxAPencapaian(a, e, unitType);
     return 0;
   }
 
@@ -195,11 +197,11 @@ function b(t, i, l = 'maximize', s = {}) {
     return a !== 0 ? (o / a) * 100 : 0;
   }
 
-  if (KB_MAX_A_ZERO_TARGET_SPECIAL && kbIsMaximizeA(l)) return kbMaxAPencapaian(a, e);
+  if (KB_MAX_A_ZERO_TARGET_SPECIAL && kbIsMaximizeA(l)) return kbMaxAPencapaian(a, e, unitType);
 
   // Maximize B / C / flag off
   if (e === 0) return 0;
-  const norm = kbNormMaxPctPair(a, e);
+  const norm = kbNormMaxPctPair(a, e, unitType);
   if (!Number.isFinite(norm.a) || !Number.isFinite(norm.t) || norm.t === 0) return 0;
   return (norm.a / norm.t) * 100;
 }
