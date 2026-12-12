@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
@@ -7,6 +7,8 @@
     <meta http-equiv="Expires" content="0" />
     <link rel="icon" type="image/jpeg" href="/kinerjaberkah/favicon.jpg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1e3a8a" />
+    <meta name="description" content="Kinerja Berkah — aplikasi pengelolaan KPI individu dan unit, scorecard, dan kinerja pegawai." />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -117,7 +119,7 @@
           tabsContainer.id = 'dual-scorecard-tabs';
           tabsContainer.className = 'flex items-center justify-center gap-3 py-4 bg-gradient-to-r from-slate-50 to-blue-50 rounded-lg border border-slate-200';
           tabsContainer.innerHTML =
-            '<span class="text-sm font-semibold text-slate-700">📊 Tampilkan scorecard:</span>' +
+            '<span class="text-sm font-semibold text-slate-700"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-3px;margin-right:2px" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>Tampilkan scorecard:</span>' +
             '<div class="inline-flex rounded-lg border-2 border-slate-300 bg-white p-1 shadow-sm" role="tablist">' +
               '<button id="tab-lama" type="button" role="tab" aria-selected="true" class="px-5 py-2 text-sm font-semibold rounded-md transition-all bg-blue-600 text-white shadow-md" title="' + oldUnit + '">' + oldLabel + '</button>' +
               '<button id="tab-baru" type="button" role="tab" aria-selected="false" class="px-5 py-2 text-sm font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-50" title="' + newUnit + '">' + newLabel + '</button>' +
@@ -181,12 +183,13 @@
       })();
     </script>
 
-    <script crossorigin src="/kinerjaberkah/assets/boot-20260918b.js?v=20261211c"></script>
+    <script crossorigin src="/kinerjaberkah/assets/boot-20260918b.js?v=20261212a"></script>
     <link rel="modulepreload" crossorigin href="/kinerjaberkah/assets/index-CdyJlLvAQ.js">
     <link rel="modulepreload" crossorigin href="/kinerjaberkah/assets/ui-Bxdhc9mB.js">
     <link rel="modulepreload" crossorigin href="/kinerjaberkah/assets/query-7fhvqgVT.js">
     <link rel="modulepreload" crossorigin href="/kinerjaberkah/assets/vendor-CvVmYoZI.js">
     <link rel="stylesheet" crossorigin href="/kinerjaberkah/assets/index-D3og-bIq.css">
+    <link rel="stylesheet" href="/kinerjaberkah/assets/ui-enhance-20261212.css?v=20261212a">
   </head>
   <body>
     <div id="root"></div>

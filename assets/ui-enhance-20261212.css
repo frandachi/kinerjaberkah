@@ -1,0 +1,95 @@
+/* KinerjaBerkah UI enhancement layer — based on ui-ux-pro-max guidelines.
+   Loaded AFTER the main bundle CSS (assets/index-D3og-bIq.css) so these rules
+   win on equal specificity. Priority order per skill: accessibility >
+   touch & interaction > layout/typography. Desktop layout is untouched;
+   touch rules only apply on coarse pointers. */
+
+/* --- Accessibility: text contrast (skill: muted text minimum slate-600) --- */
+:root:not(.dark) {
+  --muted-foreground: 215 16% 40%;
+}
+
+/* --- Base polish --- */
+html {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.5) transparent;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #1e3a8a;
+  color: #fff;
+}
+
+/* --- Accessibility: visible keyboard focus where components rely on it --- */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* --- Typography/data: tabular figures so KPI numbers align in tables --- */
+table,
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Scrollbars: thin, theme-aware --- */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.45);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* --- Touch & interaction: minimum 44px targets on touch devices --- */
+@media (pointer: coarse) {
+  button,
+  [role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* --- Mobile forms: 16px inputs prevent iOS Safari focus zoom --- */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* --- Performance/motion: respect reduced-motion preference --- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
