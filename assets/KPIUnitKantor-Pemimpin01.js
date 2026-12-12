@@ -1235,9 +1235,10 @@ function qt(){
             e.jsxs(Je,{children:[
               e.jsx(DetailTable,{rows:s,canEdit:isSA,selectedId,onOpenMenu:openKpiMenu}),
               s.length>0?e.jsxs(z,{className:"bg-slate-200 font-extrabold text-sm border-t-2 border-slate-400",children:[
-                e.jsx(C,{colSpan:3,className:"text-right py-3 border-r border-slate-300 uppercase",children:"TOTAL"}),
-                e.jsxs(C,{className:"text-center py-3 border-r border-slate-300 text-blue-900",children:[kbBobot(r),"%"]}),
-                e.jsx(C,{colSpan:52,className:"py-3"})
+                e.jsx(C,{colSpan:3,className:"text-right py-3 border-r border-slate-300 uppercase sticky z-30 bg-slate-200",style:{left:0},children:"TOTAL"}),
+                e.jsxs(C,{className:"text-center py-3 border-r border-slate-300 text-blue-900 sticky z-30 bg-slate-200",style:{left:410,minWidth:70},children:[kbBobot(r),"%"]}),
+                e.jsx(C,{className:"py-3 sticky z-30 bg-slate-200",style:{left:480,minWidth:90,boxShadow:"2px 0 4px -2px rgba(0,0,0,.18)"}}),
+                e.jsx(C,{colSpan:51,className:"py-3"})
               ]}):null
             ]})
           ]})}),
