@@ -710,6 +710,8 @@ router.get('/catalog', authenticateToken, async (req, res) => {
       const master = (code && masterByCode.get(code)) || masterByName.get(normKey(row.name, row.perspective));
       if (master) {
         if (master.status) row.status = master.status || 'Approved';
+        // Nama katalog wajib sama persis dengan nama di daftar Master KPI
+        if (master.name) row.name = master.name;
         // Jangan pakai MAX(polarity) anak — satu instance salah mengubah tampilan Master KPI
         if (master.polarity) row.polarity = master.polarity;
         if (master.unit) row.unit = master.unit;
@@ -764,7 +766,9 @@ router.get('/weight-summary', authenticateToken, async (req, res) => {
   try {
     const unitName = String(req.query.unit_name || '').replace(/^\[[^\]]+\]\s*/, '').trim();
     const search = String(req.query.search || '').trim();
-    const where = ["COALESCE(unit_type, '') <> 'master'", "COALESCE(pic, '') <> 'from-individu-pemimpin'"];
+    // Sertakan KPI hasil sync dari Individu pemimpin: baris itulah yang tampil di
+    // scorecard unit, jadi jumlah KPI & total bobot per unit harus ikut menghitungnya.
+    const where = ["COALESCE(unit_type, '') <> 'master'"];
     const params = [];
     if (req.user.role === 'user') {
       where.push('unit_name = ?');

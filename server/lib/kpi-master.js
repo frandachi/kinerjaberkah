@@ -364,7 +364,6 @@ async function resolveMasterCodeForName(dbOrName, maybeName) {
     const name = dbOrName;
     const key = groupKeyForName(name);
     if (key === 'laba bersih') return 'KPI-FIN-01';
-    if (key === RESERVED_CODES['KPI-IBP-09'].groupKey) return 'KPI-IBP-09';
     return null;
   }
   const db = dbOrName;
@@ -372,8 +371,9 @@ async function resolveMasterCodeForName(dbOrName, maybeName) {
   const key = groupKeyForName(name);
   if (!key) return null;
   if (key === 'laba bersih') return 'KPI-FIN-01';
-  if (key === RESERVED_CODES['KPI-IBP-09'].groupKey) return 'KPI-IBP-09';
 
+  // Kode master selalu diambil dari katalog (match_keys). Dulu kunci O/S Kredit
+  // dipaksa ke KPI-IBP-09 padahal kode itu milik konsep lain → master dobel.
   const { keyToCode } = await loadCatalogFromDb(db);
   return keyToCode[key] || null;
 }
@@ -639,7 +639,7 @@ async function buildMasterPlanFromDb(db) {
 
   // Katalog master lama: grup yang sudah punya master memakai kode yang sama
   // (jangan buat kode baru/duplikat untuk konsep yang sudah ada).
-  const { keyToCode: existingKeyToCode } = await loadCatalogFromDb(db);
+  const { keyToCode: existingKeyToCode, byCode: existingByCode } = await loadCatalogFromDb(db);
   /** @type {Map<string, { groupKey: string, perspective: string, names: Map<string, number>, unit: string, polarity: string, count: number }>} */
   const groups = new Map();
 
@@ -678,12 +678,15 @@ async function buildMasterPlanFromDb(db) {
     let displayName = canonicalDisplayName(topName, { forMaster: true });
     if (CANONICAL_DISPLAY_NAMES[g.groupKey]) displayName = CANONICAL_DISPLAY_NAMES[g.groupKey];
     if (g.groupKey === 'laba bersih') displayName = RESERVED_CODES['KPI-FIN-01'].name;
+    // Master lama: pertahankan satuan & polaritas yang sudah dipakai scorecard
+    // (jangan ditimpa MIN() dari anak — bisa mengubah rumus skor yang sedang live).
+    const presetMeta = existingByCode[existingKeyToCode[g.groupKey] || ''];
     bucket.push({
       groupKey: g.groupKey,
       name: displayName,
       perspective: g.perspective,
-      unit: g.unit || 'currency',
-      polarity: g.polarity || 'maximize',
+      unit: (presetMeta && presetMeta.unit) || g.unit || 'currency',
+      polarity: (presetMeta && presetMeta.polarity) || g.polarity || 'maximize',
       matchNames: [...g.names.keys()],
       matchKeys: [g.groupKey],
       count: g.count,
@@ -787,9 +790,11 @@ async function aggregateMasterFromChildren(db, code) {
 
 async function linkChildrenByPlan(db, plan) {
   const keyToCode = {};
+  const keyToName = {};
   plan.forEach((p) => {
     (p.matchKeys || []).forEach((k) => { keyToCode[k] = p.code; });
     (p.matchNames || []).forEach((n) => { keyToCode[groupKeyForName(n)] = p.code; });
+    if (p.groupKey) keyToName[p.groupKey] = p.name;
   });
 
   const [all] = await db.query(
@@ -797,23 +802,118 @@ async function linkChildrenByPlan(db, plan) {
   );
 
   let linked = 0;
+  let renamed = 0;
   for (const row of all) {
-    const code = keyToCode[groupKeyForName(row.name)];
+    const gKey = groupKeyForName(row.name);
+    const code = keyToCode[gKey];
     if (!code) continue;
-    await db.query(
-      'UPDATE kpis SET parent_kpi_id = ?, kpi_code = ? WHERE id = ?',
-      [code, code, row.id]
-    );
+    // Samakan ejaan nama scorecard dengan nama master (satu konsep = satu nama)
+    const canonical = keyToName[gKey];
+    const nextName = canonical && canonical !== String(row.name || '').trim() ? canonical : null;
+    if (nextName) {
+      await db.query(
+        'UPDATE kpis SET parent_kpi_id = ?, kpi_code = ?, name = ? WHERE id = ?',
+        [code, code, nextName, row.id]
+      );
+      renamed += 1;
+    } else {
+      await db.query(
+        'UPDATE kpis SET parent_kpi_id = ?, kpi_code = ? WHERE id = ?',
+        [code, code, row.id]
+      );
+    }
     linked += 1;
   }
-  return { linked, masters: plan.length };
+  return { linked, renamed, masters: plan.length };
+}
+
+/**
+ * Lengkapi match_keys/master lama yang masih kosong dari namanya sendiri.
+ * Tanpa ini buildMasterPlanFromDb menganggap konsep belum punya master dan
+ * membuat kode baru, sehingga jumlah master membengkak.
+ */
+async function backfillMasterMatchKeys(db) {
+  const [rows] = await db.query('SELECT code, name, match_names, match_keys FROM master_kpis');
+  let updated = 0;
+  for (const row of rows) {
+    const key = groupKeyForName(row.name);
+    if (!key) continue;
+    const storedKeys = parseJsonField(row.match_keys, []);
+    const rawKeys = Array.isArray(storedKeys) ? storedKeys.map(String) : [];
+    const keys = rawKeys.map((k) => groupKeyForName(k) || k).filter(Boolean);
+    const storedNames = parseJsonField(row.match_names, []);
+    const names = Array.isArray(storedNames) ? storedNames.map(String) : [];
+    const trimmed = String(row.name || '').trim();
+    const needsKey = !keys.includes(key);
+    const needsName = Boolean(trimmed) && !names.includes(trimmed);
+    const keysNormalized = rawKeys.length !== keys.length || rawKeys.some((k, i) => k !== keys[i]);
+    if (!needsKey && !needsName && !keysNormalized) continue;
+    const nextKeys = needsKey ? [...new Set([...keys, key])] : keys;
+    const nextNames = needsName ? [...names, trimmed] : names;
+    await db.query(
+      'UPDATE master_kpis SET match_keys = ?, match_names = ? WHERE code = ?',
+      [JSON.stringify(nextKeys), JSON.stringify(nextNames), row.code]
+    );
+    updated += 1;
+  }
+  return { checked: rows.length, updated };
+}
+
+/**
+ * Hapus master yang tidak ada di rencana katalog (tidak punya anak / duplikat),
+ * agar daftar Master KPI sama dengan katalog yang dipakai scorecard.
+ */
+async function pruneObsoleteMasters(db, keepCodes = []) {
+  const keep = new Set((keepCodes || []).map((c) => String(c).toUpperCase()));
+  if (!keep.size) return { deleted: 0, detached: 0, skipped: true };
+
+  const [masterRows] = await db.query('SELECT code FROM master_kpis');
+  const [kpiMasterRows] = await db.query(
+    "SELECT id FROM kpis WHERE COALESCE(unit_type, '') = 'master'"
+  );
+  const staleCatalog = masterRows
+    .map((r) => String(r.code))
+    .filter((c) => !keep.has(c.toUpperCase()));
+  const staleKpi = kpiMasterRows
+    .map((r) => String(r.id))
+    .filter((c) => !keep.has(c.toUpperCase()));
+  if (!staleCatalog.length && !staleKpi.length) return { deleted: 0, detached: 0 };
+
+  const allStale = [...new Set([...staleCatalog, ...staleKpi])];
+  const placeholders = allStale.map(() => '?').join(', ');
+  const [detach] = await db.query(
+    `UPDATE kpis SET parent_kpi_id = NULL
+     WHERE parent_kpi_id IN (${placeholders}) AND id NOT IN (${placeholders})`,
+    [...allStale, ...allStale]
+  );
+  await db.query(
+    `UPDATE kpis SET kpi_code = NULL
+     WHERE COALESCE(unit_type, '') <> 'master' AND kpi_code IN (${placeholders})`,
+    allStale
+  );
+  if (staleCatalog.length) {
+    await db.query(
+      `DELETE FROM master_kpis WHERE code IN (${staleCatalog.map(() => '?').join(', ')})`,
+      staleCatalog
+    );
+  }
+  if (staleKpi.length) {
+    await db.query(
+      `DELETE FROM kpis WHERE id IN (${staleKpi.map(() => '?').join(', ')})`,
+      staleKpi
+    );
+  }
+  return { deleted: staleCatalog.length, deletedRows: staleKpi.length, detached: detach.affectedRows || 0 };
 }
 
 /**
  * Setup semua master KPI dari nama unik di DB + agregasi.
  */
-async function setupAllMasterKpis(db) {
-  await ensureSchema(db);
+async function setupAllMasterKpis(db, options = {}) {
+  // skipSchema dipakai script sync agar seluruh langkah tetap di dalam 1 transaksi
+  // (DDL seperti CREATE TABLE IF NOT EXISTS membuat MySQL implicit commit).
+  if (!options.skipSchema) await ensureSchema(db);
+  const backfill = await backfillMasterMatchKeys(db);
   const plan = await buildMasterPlanFromDb(db);
 
   for (const meta of plan) {
@@ -825,9 +925,14 @@ async function setupAllMasterKpis(db) {
   for (const meta of plan) {
     aggregates.push(await aggregateMasterFromChildren(db, meta.code));
   }
+  // Buang master lama tanpa konsep di katalog agar jumlah Master KPI = katalog scorecard
+  const prune = await pruneObsoleteMasters(db, plan.map((p) => p.code));
   return {
     masters: plan.length,
     linked: link.linked,
+    renamed: link.renamed || 0,
+    backfilled: backfill.updated,
+    pruned: prune.deleted || 0,
     aggregates: aggregates.map((a) => ({
       code: a.code,
       childCount: a.childCount,
@@ -1005,6 +1110,8 @@ module.exports = {
   ensureMasterParentRow,
   buildMasterPlanFromDb,
   linkChildrenByPlan,
+  backfillMasterMatchKeys,
+  pruneObsoleteMasters,
   aggregateMasterFromChildren,
   setupMasterKpiFin01,
   setupAllMasterKpis,
