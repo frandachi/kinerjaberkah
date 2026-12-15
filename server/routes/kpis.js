@@ -570,8 +570,23 @@ router.get('/catalog', authenticateToken, async (req, res) => {
     const where = ["COALESCE(unit_type, '') <> 'master'"];
     const params = [];
     if (search) {
-      where.push('(name LIKE ? OR objective LIKE ?)');
-      params.push(`%${search}%`, `%${search}%`);
+      // Pencarian harus tahan ejaan lama (Product↔Produk, Col↔Kol, Index↔Indeks,
+      // Feebase…) karena nama baris sudah diseragamkan dengan nama master.
+      // Cari di nama/objective, kode master, dan alias master (match_keys/match_names).
+      const { groupKeyForName: gkSearch } = require('../lib/kpi-master');
+      const terms = [search];
+      const searchKey = gkSearch(search);
+      if (searchKey && searchKey !== search.toLowerCase()) terms.push(searchKey);
+      const clauses = [];
+      for (const term of terms) {
+        const like = `%${term}%`;
+        clauses.push(
+          'name LIKE ? OR objective LIKE ? OR kpi_code IN ('
+          + 'SELECT code FROM master_kpis WHERE name LIKE ? OR match_keys LIKE ? OR match_names LIKE ?)'
+        );
+        params.push(like, like, like, like, like);
+      }
+      where.push(`(${clauses.join(' OR ')})`);
     }
     if (req.user.role === 'user') {
       where.push('unit_name = ?');
@@ -1013,9 +1028,22 @@ router.get('/', authenticateToken, async (req, res) => {
     }
 
     if (search) {
-      whereClauses.push('(name LIKE ? OR unit_name LIKE ?)');
-      const searchParam = `%${search}%`;
-      queryParams.push(searchParam, searchParam);
+      // Tahan ejaan lama (Product↔Produk, Col↔Kol, Index↔Indeks) walau nama
+      // scorecard sudah diseragamkan dengan nama master.
+      const { groupKeyForName: gkSearch } = require('../lib/kpi-master');
+      const terms = [search];
+      const searchKey = gkSearch(search);
+      if (searchKey && searchKey !== search.toLowerCase()) terms.push(searchKey);
+      const clauses = [];
+      for (const term of terms) {
+        const searchParam = `%${term}%`;
+        clauses.push(
+          'name LIKE ? OR unit_name LIKE ? OR kpi_code IN ('
+          + 'SELECT code FROM master_kpis WHERE name LIKE ? OR match_keys LIKE ? OR match_names LIKE ?)'
+        );
+        queryParams.push(searchParam, searchParam, searchParam, searchParam, searchParam);
+      }
+      whereClauses.push(`(${clauses.join(' OR ')})`);
     }
 
     if (whereClauses.length > 0) {
