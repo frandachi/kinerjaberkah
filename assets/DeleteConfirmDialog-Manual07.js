@@ -100,10 +100,10 @@ function kbUnitItems(unitType,dynamicNames,current){
     O.forEach(n=>add(n));
     dyn.filter(n=>["divisi","departemen","ukk","unit","project"].includes(lvl(n))).forEach(n=>add(n));
   }else if(ut==="kc"){
-    N.filter(e=>R(e.name)==="kc").forEach(e=>add(e.name,e.kode));
+    H().filter(e=>R(e.name)==="kc").forEach(e=>add(e.name,e.kode));
     dyn.filter(n=>lvl(n)==="kc").forEach(n=>add(n));
   }else if(ut==="kcp"){
-    N.filter(e=>R(e.name)==="kcp").forEach(e=>add(e.name,e.kode));
+    H().filter(e=>R(e.name)==="kcp").forEach(e=>add(e.name,e.kode));
     dyn.filter(n=>lvl(n)==="kcp").forEach(n=>add(n));
   }else if(["departemen","ukk","unit","project"].includes(ut)){
     [...O,...dyn].forEach(n=>{if(lvl(n)===ut)add(n)});
