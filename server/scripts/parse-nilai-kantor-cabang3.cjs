@@ -83,8 +83,8 @@ function mapUnit(satuan, kpiName) {
 }
 
 const KPI_NAME_MAP = {
-  'Laba Bersih (Konsolidasi)': 'Laba Bersih (Konsolidasi)',
-  'Laba Bersih': 'Laba Bersih (Konsolidasi)',
+  'Laba Bersih (Konsolidasi)': 'Laba Bersih',
+  'Laba Bersih': 'Laba Bersih',
   'Biaya ATK BBC, listrik, Air dan BBM, konsumsi dan pertemuan rapat':
     'Efisiensi Biaya ATK, BBC, Listrik, Air, BBM, Konsumsi dan Pertemuan Rapat',
   'Efisiensi Biaya ATK, BBC, Listrik, Air, BBM, Konsumsi dan Pertemuan Rapat':

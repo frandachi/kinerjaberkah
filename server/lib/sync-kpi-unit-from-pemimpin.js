@@ -7,6 +7,7 @@
 const PIC = 'from-individu-pemimpin';
 const {
   groupKeyForName,
+  normalizeNameForContext,
   ensureMasterCodeForKpi,
   getMasterMeta,
   aggregateMasterFromChildren,
@@ -391,14 +392,17 @@ async function syncKpiUnitFromPemimpin(db) {
 
       // Link setiap baris ke Master KPI + seragamkan nama (1 konsep = 1 master)
       for (const row of values) {
-        const key = groupKeyForName(row.name) || String(row.name || '').trim().toLowerCase();
+        const ctx = { unitName: row.unit_name, unitType: row.unit_type, jabatan: row.jabatan };
+        const effectiveName = normalizeNameForContext(row.name, ctx);
+        const key = groupKeyForName(effectiveName) || String(effectiveName || '').trim().toLowerCase();
         let master = masterByKey.get(key);
         if (master === undefined) {
           const code = await ensureMasterCodeForKpi(conn, {
-            name: row.name,
+            name: effectiveName,
             perspective: row.perspective,
             unit: row.unit,
             polarity: row.polarity,
+            ...ctx,
           });
           const meta = code ? await getMasterMeta(conn, code) : null;
           master = code ? { code, name: meta?.name || row.name } : null;

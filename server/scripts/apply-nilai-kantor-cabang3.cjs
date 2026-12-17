@@ -17,7 +17,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const db = require('../db');
 const { parseWorkbook, excelNameToApp } = require('./parse-nilai-kantor-cabang3.cjs');
 const { computeKpiYtdScores } = require('../lib/kpi-scoring');
-const { ensureMasterCodeForKpi } = require('../lib/kpi-master');
+const { ensureMasterCodeForKpi, normalizeNameForContext, groupKeyForName } = require('../lib/kpi-master');
 
 const PIC = 'from-nilai-kantor-cabang';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -192,22 +192,26 @@ async function upsertUnitKpis(conn, { unitName, unitType, kpis, picName, dry, co
   let n = 0;
   const values = [];
   for (const kpi of kpis) {
-    const cacheKey = String(kpi.name || '').trim().toLowerCase();
+    const ctx = { unitName, unitType, jabatan: '' };
+    const effectiveName = normalizeNameForContext(kpi.name, ctx);
+    const cacheKey = groupKeyForName(effectiveName) || String(effectiveName || '').trim().toLowerCase();
     let kpiCode = codeCache.get(cacheKey);
     if (!kpiCode) {
       kpiCode = await ensureMasterCodeForKpi(conn, {
-        name: kpi.name,
+        name: effectiveName,
         perspective: /Culture|Integrity|Audit|Temuan/i.test(kpi.name)
           ? 'learning_growth'
           : 'financial',
         unit: kpi.unit,
         polarity: kpi.polarity,
+        ...ctx,
       });
       if (kpiCode) codeCache.set(cacheKey, kpiCode);
     }
     const id = `kpi_nkc_${Date.now()}_${n}_${Math.floor(Math.random() * 1e6)}`;
     n += 1;
     const row = buildKpiRow({ id, kpi, unitName, unitType, picName, kpiCode });
+    row.name = effectiveName;
     row.parent_kpi_id = kpiCode || null;
     values.push(row);
   }

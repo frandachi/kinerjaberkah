@@ -450,7 +450,7 @@ function createMasterResolver(masterRows, takenCodes = []) {
     if (hit) return hit;
 
     let code = null;
-    if (perspective === 'financial' && key === 'laba bersih' && !used.has('KPI-FIN-01')) code = 'KPI-FIN-01';
+    if (perspective === 'financial' && key === 'laba bersih konsolidasi' && !used.has('KPI-FIN-01')) code = 'KPI-FIN-01';
     if (!code) {
       const prefix = PERSPECTIVE_PREFIX[perspective] || 'GEN';
       // KPI-FIN-01 dicadangkan untuk Laba Bersih (lihat kpi-master RESERVED_CODES).

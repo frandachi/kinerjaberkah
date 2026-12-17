@@ -16,7 +16,7 @@ const PERSPECTIVE_PREFIX = {
 /** Kode yang dikunci (jangan digeser saat regenerate) */
 const RESERVED_CODES = {
   'KPI-FIN-01': {
-    groupKey: 'laba bersih',
+    groupKey: 'laba bersih (konsolidasi)',
     name: 'Laba Bersih (Konsolidasi)',
     perspective: 'financial',
   },
@@ -137,7 +137,8 @@ const GROUP_KEY_ALIASES = {
 
 /** Nama tampilan kanonik per groupKey */
 const CANONICAL_DISPLAY_NAMES = {
-  'laba bersih': 'Laba Bersih (Konsolidasi)',
+  'laba bersih': 'Laba Bersih',
+  'laba bersih (konsolidasi)': 'Laba Bersih (Konsolidasi)',
   'o/s kredit kol.1 yang direalisasikan selama <1 tahun':
     'O/S Kredit Kol.1 yang direalisasikan selama <1 Tahun',
   'pembiayaan syariah/dblm': 'Pembiayaan Syariah/DBLM',
@@ -169,14 +170,56 @@ function stripObjectiveCodePrefix(key) {
   return String(key || '').replace(/^[a-z]\d+(?:\.\d+)*\.?\s+/, '').trim();
 }
 
-/** Kunci grup: Laba Bersih* (non-pertumbuhan) digabung ke satu master */
+const CABANG_CAPEM_UNIT_TYPES = new Set(['kc', 'kcp', 'kk', 'kck']);
+
+/** Konteks baris KPI berada di Cabang / Capem (bukan Divisi / unit pusat). */
+function isCabangCapemContext(ctx = {}) {
+  const ut = String(ctx.unitType || '').trim().toLowerCase();
+  if (CABANG_CAPEM_UNIT_TYPES.has(ut)) return true;
+  const un = String(ctx.unitName || '').trim().toLowerCase();
+  if (/^(cabang|cabang pembantu|kantor kas)\b/.test(un)) return true;
+  const jb = String(ctx.jabatan || '').trim().toLowerCase();
+  if (/(^|\s)(pemimpin|wakil pemimpin|pj\.?\s*pemimpin|pj\.?\s*wakil pemimpin)\s+(cabang|cabang pembantu|capem)\b/.test(jb)) {
+    return true;
+  }
+  return false;
+}
+
+function isLabaBersihFamily(name) {
+  let key = normalizeNameKey(name);
+  if (!key) return false;
+  if (key.startsWith('[deprecated]')) key = key.replace(/^\[deprecated\]\s*/, '');
+  key = stripObjectiveCodePrefix(key);
+  if (key.includes('pertumbuhan') && key.includes('laba bersih')) return false;
+  return (
+    key === 'laba bersih'
+    || key === 'laba bersih (konsolidasi)'
+    || key === 'laba bersih konsolidasi'
+  );
+}
+
+/**
+ * Laba Bersih punya 2 konsep terpisah:
+ *  - "Laba Bersih (Konsolidasi)" (KPI-FIN-01) untuk Divisi / unit pusat
+ *  - "Laba Bersih" (master sendiri) untuk Cabang / Capem
+ */
+function normalizeNameForContext(name, ctx = {}) {
+  if (!isLabaBersihFamily(name)) return name;
+  return isCabangCapemContext(ctx) ? 'Laba Bersih' : 'Laba Bersih (Konsolidasi)';
+}
+
+/** Kunci grup: Laba Bersih dipisah konsolidasi (divisi) vs cabang/capem. */
 function groupKeyForName(name) {
   let key = normalizeNameKey(name);
   if (!key) return '';
   if (key.startsWith('[deprecated]')) key = key.replace(/^\[deprecated\]\s*/, '');
   key = stripObjectiveCodePrefix(key);
   if (key.includes('pertumbuhan') && key.includes('laba bersih')) return key;
-  if (key === 'laba bersih' || key.startsWith('laba bersih')) return 'laba bersih';
+  if (key === 'laba bersih') return 'laba bersih';
+  if (key === 'laba bersih (konsolidasi)' || key === 'laba bersih konsolidasi') {
+    return 'laba bersih (konsolidasi)';
+  }
+  if (key.startsWith('laba bersih')) return 'laba bersih (konsolidasi)';
   // Samakan Col/Kol + spasi agar 1 konsep O/S Kredit <1 Tahun → KPI-IBP-09
   // (kecuali varian Direview / Kelolaan / Legal Opini)
   if (
@@ -222,16 +265,16 @@ function groupKeyForName(name) {
 
 function canonicalDisplayName(nameOrKey, opts = {}) {
   const key = groupKeyForName(nameOrKey) || normalizeNameKey(nameOrKey);
-  if (key === 'laba bersih') {
-    return opts.forMaster ? RESERVED_CODES['KPI-FIN-01'].name : 'Laba Bersih';
-  }
+  if (key === 'laba bersih') return CANONICAL_DISPLAY_NAMES['laba bersih'];
+  if (key === 'laba bersih (konsolidasi)') return RESERVED_CODES['KPI-FIN-01'].name;
   if (CANONICAL_DISPLAY_NAMES[key]) return CANONICAL_DISPLAY_NAMES[key];
   if (key === RESERVED_CODES['KPI-IBP-09'].groupKey) return RESERVED_CODES['KPI-IBP-09'].name;
   return stripNameSymbols(nameOrKey);
 }
 
 function isLabaBersihChildName(name) {
-  return groupKeyForName(name) === 'laba bersih';
+  const key = groupKeyForName(name);
+  return key === 'laba bersih' || key === 'laba bersih (konsolidasi)';
 }
 
 function padCode(n) {
@@ -358,19 +401,19 @@ async function loadCatalogFromDb(db) {
   return { byCode, keyToCode };
 }
 
-async function resolveMasterCodeForName(dbOrName, maybeName) {
+async function resolveMasterCodeForName(dbOrName, maybeName, ctx = {}) {
   // Support legacy sync call: resolveMasterCodeForName(name) — needs DB async now
   if (typeof dbOrName === 'string' || maybeName === undefined) {
-    const name = dbOrName;
+    const name = normalizeNameForContext(dbOrName, ctx);
     const key = groupKeyForName(name);
-    if (key === 'laba bersih') return 'KPI-FIN-01';
+    if (key === RESERVED_CODES['KPI-FIN-01'].groupKey) return 'KPI-FIN-01';
     return null;
   }
   const db = dbOrName;
-  const name = maybeName;
+  const name = normalizeNameForContext(maybeName, ctx);
   const key = groupKeyForName(name);
   if (!key) return null;
-  if (key === 'laba bersih') return 'KPI-FIN-01';
+  if (key === RESERVED_CODES['KPI-FIN-01'].groupKey) return 'KPI-FIN-01';
 
   // Kode master selalu diambil dari katalog (match_keys). Dulu kunci O/S Kredit
   // dipaksa ke KPI-IBP-09 padahal kode itu milik konsep lain → master dobel.
@@ -381,17 +424,27 @@ async function resolveMasterCodeForName(dbOrName, maybeName) {
 /**
  * Pastikan nama KPI punya kode master stabil (satu nama konsep = satu kode).
  * Membuat entri master_kpis + baris parent bila belum ada.
+ * ctx (unitName/unitType/jabatan) membedakan Laba Bersih cabang/capem vs konsolidasi.
  */
-async function ensureMasterCodeForKpi(db, { name, perspective, unit, polarity } = {}) {
+async function ensureMasterCodeForKpi(db, {
+  name,
+  perspective,
+  unit,
+  polarity,
+  unitName,
+  unitType,
+  jabatan,
+} = {}) {
   await ensureSchema(db);
-  const key = groupKeyForName(name);
+  const effectiveName = normalizeNameForContext(name, { unitName, unitType, jabatan });
+  const key = groupKeyForName(effectiveName);
   if (!key) return null;
 
-  let code = await resolveMasterCodeForName(db, name);
+  let code = await resolveMasterCodeForName(db, effectiveName, { unitName, unitType, jabatan });
   const persp = key === RESERVED_CODES['KPI-IBP-09'].groupKey
     ? 'internal_process'
     : normalizePerspectiveKey(perspective);
-  const displayName = canonicalDisplayName(name, { forMaster: true });
+  const displayName = canonicalDisplayName(effectiveName, { forMaster: true });
 
   // Master yang sudah ada tidak boleh ditimpa satuan/polaritas dari KPI individu.
   if (code && (await getMasterUnit(db, code))) return code;
@@ -406,13 +459,17 @@ async function ensureMasterCodeForKpi(db, { name, perspective, unit, polarity } 
     } while (byCode[code]);
   }
 
+  const labaFamily = isLabaBersihFamily(effectiveName);
+  const matchNames = labaFamily
+    ? [...new Set([displayName, stripNameSymbols(effectiveName)])]
+    : [displayName];
   await ensureMasterParentRow(db, {
     code,
     name: displayName,
     perspective: persp,
     unit: unit || 'currency',
     polarity: polarity || 'maximize',
-    matchNames: key === 'laba bersih' ? [displayName, stripNameSymbols(name)] : [displayName],
+    matchNames,
     matchKeys: [key],
     description: `Master KPI ${displayName} (${code}) — akumulasi seluruh unit/jabatan`,
     objective: `Konsolidasi ${displayName}`,
@@ -627,14 +684,14 @@ async function ensureMasterParentRow(db, meta) {
  */
 async function buildMasterPlanFromDb(db) {
   const [rows] = await db.query(`
-    SELECT name,
+    SELECT name, unit_name, unit_type, jabatan,
       MIN(perspective) AS perspective,
       MIN(unit) AS unit,
       MIN(polarity) AS polarity,
       COUNT(*) AS c
     FROM kpis
     WHERE COALESCE(unit_type, '') <> 'master'
-    GROUP BY name
+    GROUP BY name, unit_name, unit_type, jabatan
   `);
 
   // Katalog master lama: grup yang sudah punya master memakai kode yang sama
@@ -644,7 +701,12 @@ async function buildMasterPlanFromDb(db) {
   const groups = new Map();
 
   rows.forEach((row) => {
-    const gKey = groupKeyForName(row.name);
+    const effectiveName = normalizeNameForContext(row.name, {
+      unitName: row.unit_name,
+      unitType: row.unit_type,
+      jabatan: row.jabatan,
+    });
+    const gKey = groupKeyForName(effectiveName);
     if (!gKey) return;
     const perspective = normalizePerspectiveKey(row.perspective);
     const existing = groups.get(gKey);
@@ -652,13 +714,13 @@ async function buildMasterPlanFromDb(db) {
       groups.set(gKey, {
         groupKey: gKey,
         perspective,
-        names: new Map([[row.name, Number(row.c) || 0]]),
+        names: new Map([[effectiveName, Number(row.c) || 0]]),
         unit: row.unit || 'currency',
         polarity: row.polarity || 'maximize',
         count: Number(row.c) || 0,
       });
     } else {
-      existing.names.set(row.name, (existing.names.get(row.name) || 0) + (Number(row.c) || 0));
+      existing.names.set(effectiveName, (existing.names.get(effectiveName) || 0) + (Number(row.c) || 0));
       existing.count += Number(row.c) || 0;
       if (!existing.unit && row.unit) existing.unit = row.unit;
     }
@@ -671,13 +733,13 @@ async function buildMasterPlanFromDb(db) {
     learning_growth: [],
   };
 
+  const CONSOLIDATED_KEY = RESERVED_CODES['KPI-FIN-01'].groupKey;
   groups.forEach((g) => {
     const bucket = byPerspective[g.perspective] || byPerspective.financial;
     // Prefer display name kanonik, atau yang paling sering dipakai
     const topName = [...g.names.entries()].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0][0];
     let displayName = canonicalDisplayName(topName, { forMaster: true });
     if (CANONICAL_DISPLAY_NAMES[g.groupKey]) displayName = CANONICAL_DISPLAY_NAMES[g.groupKey];
-    if (g.groupKey === 'laba bersih') displayName = RESERVED_CODES['KPI-FIN-01'].name;
     // Master lama: pertahankan satuan & polaritas yang sudah dipakai scorecard
     // (jangan ditimpa MIN() dari anak — bisa mengubah rumus skor yang sedang live).
     const presetMeta = existingByCode[existingKeyToCode[g.groupKey] || ''];
@@ -695,8 +757,8 @@ async function buildMasterPlanFromDb(db) {
 
   Object.values(byPerspective).forEach((list) => {
     list.sort((a, b) => {
-      if (a.groupKey === 'laba bersih') return -1;
-      if (b.groupKey === 'laba bersih') return 1;
+      if (a.groupKey === CONSOLIDATED_KEY) return -1;
+      if (b.groupKey === CONSOLIDATED_KEY) return 1;
       return a.name.localeCompare(b.name, 'id');
     });
   });
@@ -704,9 +766,9 @@ async function buildMasterPlanFromDb(db) {
   const plan = [];
   const usedCodes = new Set();
 
-  // Reserve FIN-01
+  // Reserve FIN-01 untuk Laba Bersih (Konsolidasi)
   const finList = byPerspective.financial;
-  const labaIdx = finList.findIndex((x) => x.groupKey === 'laba bersih');
+  const labaIdx = finList.findIndex((x) => x.groupKey === CONSOLIDATED_KEY);
   if (labaIdx >= 0) {
     const laba = finList.splice(labaIdx, 1)[0];
     plan.push({
@@ -798,13 +860,18 @@ async function linkChildrenByPlan(db, plan) {
   });
 
   const [all] = await db.query(
-    `SELECT id, name FROM kpis WHERE COALESCE(unit_type, '') <> 'master'`
+    `SELECT id, name, unit_name, unit_type, jabatan FROM kpis WHERE COALESCE(unit_type, '') <> 'master'`
   );
 
   let linked = 0;
   let renamed = 0;
   for (const row of all) {
-    const gKey = groupKeyForName(row.name);
+    const effectiveName = normalizeNameForContext(row.name, {
+      unitName: row.unit_name,
+      unitType: row.unit_type,
+      jabatan: row.jabatan,
+    });
+    const gKey = groupKeyForName(effectiveName);
     const code = keyToCode[gKey];
     if (!code) continue;
     // Samakan ejaan nama scorecard dengan nama master (satu konsep = satu nama)
@@ -1037,7 +1104,11 @@ async function syncChildMasterLink(db, kpiRow) {
   if (!kpiRow || !kpiRow.id) return null;
   if (String(kpiRow.id).startsWith('KPI-') || kpiRow.unit_type === 'master') return null;
 
-  const code = await resolveMasterCodeForName(db, kpiRow.name);
+  const code = await resolveMasterCodeForName(db, kpiRow.name, {
+    unitName: kpiRow.unit_name,
+    unitType: kpiRow.unit_type,
+    jabatan: kpiRow.jabatan,
+  });
   if (code) {
     const meta = await getMasterMeta(db, code);
     if (meta && meta.polarity) {
@@ -1093,6 +1164,9 @@ module.exports = {
   GROUP_KEY_ALIASES,
   CANONICAL_DISPLAY_NAMES,
   isLabaBersihChildName,
+  isCabangCapemContext,
+  isLabaBersihFamily,
+  normalizeNameForContext,
   groupKeyForName,
   canonicalDisplayName,
   normalizeNameKey,

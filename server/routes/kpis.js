@@ -28,6 +28,7 @@ const {
   syncChildMasterLink,
   reaggregateIfChildOrMaster,
   resolveMasterCodeForName,
+  normalizeNameForContext,
   listMasterKpis,
   getMasterDetail,
   parseJsonField: parseMasterJsonField,
@@ -1103,6 +1104,11 @@ router.post('/', authenticateToken, authorizeRole('superadmin', 'admin', 'user')
     }
     if (!kpi.jabatan) kpi.jabatan = kpi.unit_name || '-';
     // jabatan tidak wajib ketat — default ke unit_name
+    kpi.name = normalizeNameForContext(kpi.name, {
+      unitName: kpi.unit_name,
+      unitType: kpi.unit_type || 'pegawai',
+      jabatan: kpi.jabatan,
+    });
 
     // Persist free-typed objective / strategy into master tables
     try {
@@ -1140,12 +1146,16 @@ router.post('/', authenticateToken, authorizeRole('superadmin', 'admin', 'user')
       perspective: kpi.perspective,
       unit: kpi.unit,
       polarity: kpi.polarity,
+      unitName: kpi.unit_name,
+      unitType: kpi.unit_type || 'pegawai',
+      jabatan: kpi.jabatan,
     });
     // Hormati label satuan dari form (mis. Peringkat); jangan collapse ke kode tipe.
     kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, masterCode)) || 'percentage';
     // Polaritas scorecard mengikuti Master KPI
     const masterMetaCreate = masterCode ? await getMasterMeta(db, masterCode) : null;
     if (masterMetaCreate?.polarity) kpi.polarity = masterMetaCreate.polarity;
+    if (masterMetaCreate?.name) kpi.name = masterMetaCreate.name;
 
     await ensureKpiFormColumns(db);
     await db.query(
@@ -1261,14 +1271,14 @@ router.post('/by-jabatan', authenticateToken, authorizeRole('superadmin', 'admin
       console.warn('ensure objective/strategy on create-by-jabatan:', e.message);
     }
 
-    const masterCode = await ensureMasterCodeForKpi(db, {
+    const defaultMasterCode = await ensureMasterCodeForKpi(db, {
       name: kpi.name,
       perspective: kpi.perspective,
       unit: kpi.unit,
       polarity: kpi.polarity,
     });
-    kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, masterCode)) || 'percentage';
-    const masterMetaJab = masterCode ? await getMasterMeta(db, masterCode) : null;
+    kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, defaultMasterCode)) || 'percentage';
+    const masterMetaJab = defaultMasterCode ? await getMasterMeta(db, defaultMasterCode) : null;
     if (masterMetaJab?.polarity) kpi.polarity = masterMetaJab.polarity;
 
     await ensureKpiFormColumns(db);
@@ -1277,6 +1287,8 @@ router.post('/by-jabatan', authenticateToken, authorizeRole('superadmin', 'admin
     let skipped = 0;
     const createdRows = [];
     const skippedRows = [];
+    const touchedCodes = new Set();
+    const pairMasterCache = new Map();
     const ts = Date.now();
 
     for (let i = 0; i < pairs.length; i++) {
@@ -1285,9 +1297,27 @@ router.post('/by-jabatan', authenticateToken, authorizeRole('superadmin', 'admin
       const jabatan = String(pair.jabatan || '').trim();
       if (!unitName || !jabatan) continue;
 
+      const ctx = { unitName, unitType: 'pegawai', jabatan };
+      const effectiveName = normalizeNameForContext(kpi.name, ctx);
+      let pairMaster = pairMasterCache.get(effectiveName);
+      if (!pairMaster) {
+        const code = await ensureMasterCodeForKpi(db, {
+          name: effectiveName,
+          perspective: kpi.perspective,
+          unit: kpi.unit,
+          polarity: kpi.polarity,
+          ...ctx,
+        });
+        const meta = code ? await getMasterMeta(db, code) : null;
+        pairMaster = { code, name: meta?.name || effectiveName, polarity: meta?.polarity || kpi.polarity };
+        pairMasterCache.set(effectiveName, pairMaster);
+      }
+      const pairName = pairMaster.name;
+      if (pairMaster.code) touchedCodes.add(pairMaster.code);
+
       try {
         await assertUniqueKpiName(db, {
-          name: kpi.name,
+          name: pairName,
           unit_name: unitName,
           jabatan,
           unit_type: 'pegawai',
@@ -1305,9 +1335,9 @@ router.post('/by-jabatan', authenticateToken, authorizeRole('superadmin', 'admin
       await db.query(
         'INSERT INTO kpis (id, kpi_code, name, perspective, unit, polarity, target, actual, weight, unit_name, jabatan, strategy_id, monthly_data, monthly_target, unit_type, parent_kpi_id, parent_kpi_manual, pic, status, description, formula, objective, manual_indeks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
-          id, masterCode, kpi.name, kpi.perspective, kpi.unit, kpi.polarity || 'maximize', kpi.target ?? 0, kpi.actual ?? 0, kpi.weight ?? 0,
+          id, pairMaster.code, pairName, kpi.perspective, kpi.unit, pairMaster.polarity || 'maximize', kpi.target ?? 0, kpi.actual ?? 0, kpi.weight ?? 0,
           unitName, jabatan, kpi.strategy_id || null, JSON.stringify(kpi.monthly_data || {}), JSON.stringify(kpi.monthly_target || {}),
-          'pegawai', masterCode, kpi.parent_kpi_manual || null, null,
+          'pegawai', pairMaster.code, kpi.parent_kpi_manual || null, null,
           kpi.status || 'Draft', kpi.description || null, kpi.formula || null, kpi.objective || null, kpi.manual_indeks
         ]
       );
@@ -1315,8 +1345,10 @@ router.post('/by-jabatan', authenticateToken, authorizeRole('superadmin', 'admin
       createdRows.push({ id, unit_name: unitName, jabatan });
     }
 
-    if (masterCode && created > 0) {
-      try { await aggregateMasterFromChildren(db, masterCode); } catch (e) { console.warn('master aggregate after create-by-jabatan:', e.message); }
+    if (created > 0) {
+      for (const code of touchedCodes) {
+        try { await aggregateMasterFromChildren(db, code); } catch (e) { console.warn('master aggregate after create-by-jabatan:', e.message); }
+      }
     }
 
     if (created === 0 && skipped > 0) {
@@ -1589,7 +1621,13 @@ router.post('/import-individu', authenticateToken, authorizeRole('superadmin', '
       r.masterNew = 0;
       r.masterReused = 0;
       r.kpis = r.kpis.map((k) => {
-        const m = masters.resolve(k);
+        const ctx = {
+          unitName: r.pegawai.unit_name,
+          unitType: 'pegawai',
+          jabatan: r.pegawai.jabatan,
+        };
+        const effectiveName = normalizeNameForContext(k.name, ctx);
+        const m = masters.resolve({ ...k, name: effectiveName });
         if (!m) return k;
         if (m.isNew && !firstSeen.has(m.code)) {
           firstSeen.add(m.code);
@@ -1827,14 +1865,21 @@ router.post('/bulk', authenticateToken, authorizeRole('superadmin', 'admin'), au
     const masterByKey = new Map();
     const touchedCodes = new Set();
     for (const kpi of dedupedKpis) {
-      const nameKey = groupKeyForName(kpi.name) || normalizeKpiNameKey(kpi.name);
+      const ctx = {
+        unitName: kpi.unit_name,
+        unitType: kpi.unit_type || 'pegawai',
+        jabatan: kpi.jabatan,
+      };
+      const effectiveName = normalizeNameForContext(kpi.name, ctx);
+      const nameKey = groupKeyForName(effectiveName) || normalizeKpiNameKey(effectiveName);
       let master = masterByKey.get(nameKey);
       if (!master) {
         const code = await ensureMasterCodeForKpi(db, {
-          name: kpi.name,
+          name: effectiveName,
           perspective: kpi.perspective,
           unit: kpi.unit,
           polarity: kpi.polarity,
+          ...ctx,
         });
         const meta = code ? await getMasterMeta(db, code) : null;
         master = code ? { code, name: meta?.name || kpi.name } : null;
@@ -2268,11 +2313,17 @@ async function updateCatalogGroup(req, existing, kpi) {
   if (changes.name || changes.perspective) {
     try {
       const oldCodes = new Set(rows.map((r) => r.kpi_code || r.parent_kpi_id).filter(Boolean));
+      const ctx = {
+        unitName: rows[0]?.unit_name,
+        unitType: rows[0]?.unit_type,
+        jabatan: rows[0]?.jabatan,
+      };
       const code = await ensureMasterCodeForKpi(db, {
         name: changes.name || base.name,
         perspective: changes.perspective || base.perspective,
         unit: changes.unit || base.unit,
         polarity: changes.polarity || base.polarity,
+        ...ctx,
       });
       await db.query('UPDATE kpis SET kpi_code = ?, parent_kpi_id = ? WHERE id IN (?)', [code || null, code || null, ids]);
       if (code) oldCodes.add(code);
@@ -2378,6 +2429,13 @@ router.put('/:id', authenticateToken, authorizeRole('superadmin', 'admin', 'user
 
     if (!kpi.unit_name) kpi.unit_name = '-';
     if (!kpi.jabatan) kpi.jabatan = kpi.unit_name || '-';
+    if (kpi.name) {
+      kpi.name = normalizeNameForContext(kpi.name, {
+        unitName: kpi.unit_name,
+        unitType: kpi.unit_type || existingForUpdate.unit_type || 'pegawai',
+        jabatan: kpi.jabatan,
+      });
+    }
 
     try {
       if (kpi.objective) {
@@ -2427,12 +2485,16 @@ router.put('/:id', authenticateToken, authorizeRole('superadmin', 'admin', 'user
       perspective: kpi.perspective,
       unit: kpi.unit,
       polarity: kpi.polarity,
+      unitName: kpi.unit_name,
+      unitType: nextType,
+      jabatan: kpi.jabatan,
     });
     // Hormati label satuan dari form; master hanya fallback jika kosong.
     kpi.unit = String(kpi.unit || '').trim() || (await getMasterUnit(db, masterCode)) || 'percentage';
     // Polaritas scorecard mengikuti Master KPI
     const masterMetaUpdate = masterCode ? await getMasterMeta(db, masterCode) : null;
     if (masterMetaUpdate?.polarity) kpi.polarity = masterMetaUpdate.polarity;
+    if (masterMetaUpdate?.name) kpi.name = masterMetaUpdate.name;
 
     await ensureKpiFormColumns(db);
     await db.query(
