@@ -5,6 +5,12 @@
  * Idempotent: hapus pic=from-individu-pemimpin lalu isi ulang.
  */
 const PIC = 'from-individu-pemimpin';
+const {
+  groupKeyForName,
+  ensureMasterCodeForKpi,
+  getMasterMeta,
+  aggregateMasterFromChildren,
+} = require('./kpi-master');
 
 const CANON = {
   'departemen pelindungan konsumen': 'Departemen Perlindungan Konsumen',
@@ -344,6 +350,8 @@ async function syncKpiUnitFromPemimpin(db) {
   const skipped = [];
   /** Semua unit yang tersinkron (divisi/dept/ukk/unit/project/kck/kc/kcp) → hapus upload lama. */
   const syncedUnitNames = new Set();
+  const masterByKey = new Map();
+  const touchedCodes = new Set();
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -380,6 +388,29 @@ async function syncKpiUnitFromPemimpin(db) {
         n += 1;
         return copyFromIndividu(k, h, id);
       });
+
+      // Link setiap baris ke Master KPI + seragamkan nama (1 konsep = 1 master)
+      for (const row of values) {
+        const key = groupKeyForName(row.name) || String(row.name || '').trim().toLowerCase();
+        let master = masterByKey.get(key);
+        if (master === undefined) {
+          const code = await ensureMasterCodeForKpi(conn, {
+            name: row.name,
+            perspective: row.perspective,
+            unit: row.unit,
+            polarity: row.polarity,
+          });
+          const meta = code ? await getMasterMeta(conn, code) : null;
+          master = code ? { code, name: meta?.name || row.name } : null;
+          masterByKey.set(key, master);
+        }
+        if (master) {
+          row.name = master.name;
+          row.kpi_code = master.code;
+          row.parent_kpi_id = master.code;
+          touchedCodes.add(master.code);
+        }
+      }
 
       const fields = Object.keys(values[0]).filter((f) => colSet.has(f));
       await conn.query(`INSERT INTO kpis (${fields.join(',')}) VALUES ?`, [
@@ -418,6 +449,14 @@ async function syncKpiUnitFromPemimpin(db) {
         [PIC, names]
       );
       deletedUpload = delUp.affectedRows || 0;
+    }
+
+    for (const code of touchedCodes) {
+      try {
+        await aggregateMasterFromChildren(conn, code);
+      } catch (e) {
+        console.error('Sync unit dari pemimpin: agregasi master gagal', code, e.message);
+      }
     }
 
     await conn.commit();

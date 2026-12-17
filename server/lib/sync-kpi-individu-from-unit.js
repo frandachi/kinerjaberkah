@@ -63,7 +63,7 @@ function copyToIndividu(unitKpi, head, id) {
     manual_indeks: unitKpi.manual_indeks,
     pic: head.name || null,
     kpi_code: unitKpi.kpi_code || null,
-    parent_kpi_id: null,
+    parent_kpi_id: unitKpi.parent_kpi_id || unitKpi.kpi_code || null,
   };
 }
 

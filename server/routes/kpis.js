@@ -1822,8 +1822,36 @@ router.post('/bulk', authenticateToken, authorizeRole('superadmin', 'admin'), au
       convertedNames.push(k.name);
     }
 
+    // Semua baris scorecard wajib ter-link ke Master KPI + pakai nama master
+    // (1 konsep = 1 master). Master baru dibuat bila konsep belum ada.
+    const masterByKey = new Map();
+    const touchedCodes = new Set();
+    for (const kpi of dedupedKpis) {
+      const nameKey = groupKeyForName(kpi.name) || normalizeKpiNameKey(kpi.name);
+      let master = masterByKey.get(nameKey);
+      if (!master) {
+        const code = await ensureMasterCodeForKpi(db, {
+          name: kpi.name,
+          perspective: kpi.perspective,
+          unit: kpi.unit,
+          polarity: kpi.polarity,
+        });
+        const meta = code ? await getMasterMeta(db, code) : null;
+        master = code ? { code, name: meta?.name || kpi.name } : null;
+        masterByKey.set(nameKey, master);
+      }
+      if (master) {
+        kpi.orgName = kpi.name;
+        kpi.name = master.name;
+        kpi.parent_kpi_id = master.code;
+        kpi.kpi_code = master.code;
+        touchedCodes.add(master.code);
+      }
+    }
+
     const kpiValues = dedupedKpis.map((kpi, index) => [
       'kpi_' + Date.now() + '_' + index,
+      kpi.kpi_code || null,
       kpi.name, kpi.perspective, kpi.unit, kpi.polarity || 'maximize', kpi.target || 0, kpi.actual || 0, kpi.weight || 0,
       kpi.unit_name, kpi.jabatan, kpi.strategy_id || null, null, JSON.stringify(kpi.monthly_data || {}),
       JSON.stringify(kpi.monthly_target || {}),
@@ -1832,9 +1860,17 @@ router.post('/bulk', authenticateToken, authorizeRole('superadmin', 'admin'), au
     ]);
 
     await db.query(
-      'INSERT INTO kpis (id, name, perspective, unit, polarity, target, actual, weight, unit_name, jabatan, strategy_id, manual_indeks, monthly_data, monthly_target, unit_type, parent_kpi_id, status, description, formula, objective) VALUES ?',
+      'INSERT INTO kpis (id, kpi_code, name, perspective, unit, polarity, target, actual, weight, unit_name, jabatan, strategy_id, manual_indeks, monthly_data, monthly_target, unit_type, parent_kpi_id, status, description, formula, objective) VALUES ?',
       [kpiValues]
     );
+
+    for (const code of touchedCodes) {
+      try {
+        await aggregateMasterFromChildren(db, code);
+      } catch (err) {
+        console.error('Bulk KPI: agregasi master gagal', code, err.message);
+      }
+    }
 
     res.json({
       message: convertedNames.length
