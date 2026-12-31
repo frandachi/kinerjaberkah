@@ -162,7 +162,7 @@ function UnitMultiSelect({ units, selected, onToggle, onClear }) {
                       onClick: () => onToggle(u),
                       className: "flex w-full items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-slate-50 " + (on ? "bg-blue-50" : ""),
                       children: [
-                        n.jsx("span", { className: "flex h-4 w-4 items-center justify-center rounded border " + (on ? "bg-blue-600 border-blue-600 text-white" : "border-slate-300"), children: on ? "✓" : "" }),
+                        n.jsx("span", { className: "flex h-4 w-4 items-center justify-center rounded border " + (on ? "bg-blue-600 border-blue-600 text-white" : "border-slate-300"), children: on ? n.jsx("svg", { viewBox: "0 0 24 24", width: 12, height: 12, fill: "none", stroke: "currentColor", strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round", className: "kb-icon-check", "aria-hidden": "true", children: n.jsx("path", { d: "M20 6 9 17l-5-5" }) }) : null }),
                         n.jsx("span", { className: "truncate", children: u }),
                       ],
                     }, u);

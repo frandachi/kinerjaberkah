@@ -23,7 +23,7 @@
   // puluhan MB (MonthLine 650KB, dll) di setiap deploy.
   const BASE = "/kinerjaberkah/assets/";
   const CANON = "index-CdyJlLvAQ.js";
-  const VERSION = "20261217a";
+  const VERSION = "20261231a";
   try { localStorage.removeItem("kb_periode_settings"); } catch {}
   const LS_KEY = "kb_index_cache_v";
 
@@ -61,6 +61,8 @@
     BASE + "OKRJabatan-PerfList01.js",
     BASE + "Dashboard-Score01.js",
     BASE + "KonsolidasiUnit-Wrap01.js",
+    BASE + "LogTrails-BmrWg88-.js",
+    BASE + "WorkflowApproval-VUKbk4mY.js",
     BASE + "KPIIndividu-MonthLine04.js",
     BASE + "kpi-individu-import-Npp02.js",
     BASE + "PeriodeKalender-BOjB9NAe.js",
@@ -70,6 +72,8 @@
     BASE + "UploadExcel-NppMatch02.js",
     BASE + "unit-kantor-DMQ7qF6z.js",
     BASE + "DataPegawai-PermUnit01.js",
+    BASE + "ui-design-system-20261230.css",
+    BASE + "ui-motion-20261230.js",
   ];
 
   function refreshShims() {
